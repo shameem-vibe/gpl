@@ -17,7 +17,7 @@ export function Hero({ data }: { data: HomeData }) {
       </svg>
       <div className="container relative grid items-center gap-10 py-16 md:py-24 lg:grid-cols-[1.25fr_1fr]">
         <div>
-          <p className="text-chalk-dim">{data.season.name} · Gobindapur, Bangladesh</p>
+          <p className="text-chalk-dim">{data.season ? `${data.season.name} · ` : ""}Gobindapur, Bangladesh</p>
           <h1 className="mt-3 text-[clamp(3.5rem,11vw,8.5rem)] font-bold uppercase leading-[0.88]">
             Our ground.
             <br />
@@ -32,7 +32,7 @@ export function Hero({ data }: { data: HomeData }) {
             <Button asChild size="lg" variant="ghost"><Link href="/matches"><CalendarDays className="h-5 w-5" aria-hidden />Fixtures</Link></Button>
           </div>
         </div>
-        {featured ? <Scoreboard match={featured} sample={data.isSample} /> : null}
+        {featured ? <Scoreboard match={featured} sample={data.sample.matches} /> : null}
       </div>
     </section>
   );

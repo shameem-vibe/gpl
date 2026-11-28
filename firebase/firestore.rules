@@ -10,6 +10,9 @@ service cloud.firestore {
     function role() { return signedIn() ? request.auth.token.get('role', null) : null; }
     function isStaff() { return role() in ['superAdmin', 'admin', 'scorer', 'editor', 'auctionManager']; }
     function isPublished() { return resource.data.status == 'published'; }
+    // Phase 3 visibility. Inactive players and draft tournaments are staff-only; retired players keep a public history page.
+    function isPublicPlayer() { return resource.data.status in ['active', 'retired']; }
+    function isPublicTournament() { return resource.data.status != 'draft'; }
 
     // ---- Identity ----
     match /users/{uid} {
@@ -29,7 +32,7 @@ service cloud.firestore {
         // matches/{mid}/private/* is intentionally unlisted -> denied (scorer working state, idempotency keys)
       }
 
-      match /squads/{tid} { allow read: if true; allow write: if false; }
+      // (Phase 1 proposed seasons/{sid}/squads here. Squads are now seasonPlayers/seasonTeams, so that unused rule was removed.)
 
       match /auctions/{aid} {
         allow read: if true;
@@ -48,9 +51,16 @@ service cloud.firestore {
 
     match /teams/{tid}     { allow read: if true; allow write: if false; }
 
-    // Public player doc holds ONLY safe fields (name, role, photo, stats). Personal data lives in
-    // players/{pid}/private/profile, which is unlisted -> denied.
-    match /players/{pid}   { allow read: if true; allow write: if false; }
+    // Public player doc holds ONLY safe fields (name, role, village, photo, bio). Personal data (phone, email, address,
+    // date of birth) lives in players/{pid}/private/profile, which is unlisted -> denied for everyone.
+    match /players/{pid}   { allow read: if isPublicPlayer() || isStaff(); allow write: if false; }
+
+    // ---- Phase 3: tournaments and season participation ----
+    match /tournaments/{id} { allow read: if isPublicTournament() || isStaff(); allow write: if false; }
+    // Season team records (owner, captains, squad size) are public. Season PLAYER records carry registration status
+    // (pending / rejected), so they are server-only; the squad history subcollection is unlisted -> denied.
+    match /seasonTeams/{id}   { allow read: if true; allow write: if false; }
+    match /seasonPlayers/{id} { allow read, write: if false; }
 
     // ---- Content: drafts are staff-only, published is public ----
     match /news/{id}       { allow read: if isPublished() || isStaff(); allow write: if false; }
@@ -61,7 +71,7 @@ service cloud.firestore {
 
     // ---- Settings: public/private split so private config cannot leak ----
     match /settings/public { allow read: if true; allow write: if false; }
-    // settings/private unlisted -> denied
+    // settings/private and settings/currentSeason (server-side lock document) are unlisted -> denied
 
     // ---- Audit: super admin read only. Written exclusively by the server (Admin SDK, server timestamps).
     // Clients, including super admins, can never create, edit or delete entries, so records cannot be forged.

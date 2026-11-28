@@ -1,11 +1,20 @@
 import type { MetadataRoute } from "next";
-import { PUBLIC_NAV, SITE } from "@/lib/constants/site";
+import { getSitemapEntities } from "@/lib/repositories/public-league";
+import { LEAGUE_LINKS, PUBLIC_NAV, SITE } from "@/lib/constants/site";
 
-/** Static routes now. Phase 3-4 appends published teams, players, matches and news from Firestore. */
-export default function sitemap(): MetadataRoute.Sitemap {
-  return [...PUBLIC_NAV.map((n) => n.href), "/register"].map((path) => ({
+/** Static routes plus published seasons, tournaments, teams and (the first 500) active players. */
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const fixed = [...PUBLIC_NAV.map((n) => n.href as string), ...LEAGUE_LINKS.map((n) => n.href as string), "/register"];
+  let dynamic: string[] = [];
+  try {
+    const e = await getSitemapEntities();
+    dynamic = [...e.seasons.map((i) => `/seasons/${i}`), ...e.tournaments.map((i) => `/tournaments/${i}`), ...e.teams.map((i) => `/teams/${i}`), ...e.players.map((i) => `/players/${i}`)];
+  } catch (err) {
+    console.error("[sitemap] league entities unavailable", err instanceof Error ? err.message : "unknown");
+  }
+  return [...fixed, ...dynamic].map((path) => ({
     url: `${SITE.url}${path === "/" ? "" : path}`,
     changeFrequency: path === "/live" ? "always" : "daily",
-    priority: path === "/" ? 1 : 0.7,
+    priority: path === "/" ? 1 : fixed.includes(path) ? 0.7 : 0.5,
   }));
 }

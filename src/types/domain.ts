@@ -3,36 +3,15 @@
 export const ROLES = ["superAdmin", "admin", "scorer", "editor", "auctionManager"] as const;
 export type Role = (typeof ROLES)[number];
 export type ContentStatus = "draft" | "published";
-export type SeasonStatus = "draft" | "registration" | "auction" | "live" | "completed";
 export type MatchStatus = "scheduled" | "live" | "innings_break" | "completed" | "abandoned";
 
-export interface Season {
-  id: string;
-  name: string;
-  year: number;
-  status: SeasonStatus;
-  isCurrent: boolean;
-  startDate: string;
-  endDate: string;
-}
-
-export interface Team {
+/** Slim team reference used by match summaries (sample data until Phase 4). Full team types live in league.ts. */
+export interface TeamSummary {
   id: string;
   name: string;
   shortName: string;
   color: string;
   logoUrl?: string;
-}
-
-export type PlayerRole = "Batter" | "Bowler" | "All-rounder" | "Wicket-keeper";
-
-export interface PlayerPublic {
-  id: string;
-  name: string;
-  role: PlayerRole;
-  teamId?: string;
-  photoUrl?: string;
-  // Never include phone, address, NID or date of birth here. Those live in private docs.
 }
 
 export interface InningsScore {
@@ -49,8 +28,8 @@ export interface MatchSummary {
   stage: string;
   venue: string;
   startsAt: string;
-  teamA: Team;
-  teamB: Team;
+  teamA: TeamSummary;
+  teamB: TeamSummary;
   scoreA?: InningsScore;
   scoreB?: InningsScore;
   resultText?: string;
@@ -110,7 +89,34 @@ export type AuditAction =
   | "user.role_change"
   | "user.deactivate"
   | "user.reactivate"
-  | "user.reset_link_issued";
+  | "user.reset_link_issued"
+  | "season.create"
+  | "season.update"
+  | "season.activate"
+  | "season.complete"
+  | "season.archive"
+  | "season.set_current"
+  | "tournament.create"
+  | "tournament.update"
+  | "tournament.status_change"
+  | "tournament.teams_update"
+  | "team.create"
+  | "team.update"
+  | "team.status_change"
+  | "team.season_register"
+  | "team.season_update"
+  | "team.season_withdraw"
+  | "player.create"
+  | "player.update"
+  | "player.status_change"
+  | "player.season_enroll"
+  | "player.season_update"
+  | "squad.add"
+  | "squad.remove"
+  | "squad.transfer"
+  | "squad.captain_change"
+  | "image.upload"
+  | "image.remove";
 
 export interface AuditLogEntry {
   id: string;
@@ -118,7 +124,7 @@ export interface AuditLogEntry {
   actorEmail: string | null;
   actorRole: Role | null;
   action: AuditAction;
-  targetType: "user" | "session";
+  targetType: "user" | "session" | "season" | "tournament" | "team" | "player" | "seasonTeam" | "seasonPlayer" | "image";
   targetId: string;
   summary: string;
   /** Small before/after map. Must never contain secrets, tokens, links or passwords. */

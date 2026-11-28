@@ -17,13 +17,13 @@ export const revalidate = 60;
 
 export default async function HomePage() {
   const data = await getHomeData();
-  const s = data.isSample;
+  const s = data.sample;
   return (
     <>
       <Hero data={data} />
       <SeasonStrip data={data} />
 
-      <Section id="live" title="Live now" href="/live" linkLabel="Live score centre" sample={s}>
+      <Section id="live" title="Live now" href="/live" linkLabel="Live score centre" sample={s.matches}>
         <LiveMatch match={data.live} />
       </Section>
 
@@ -42,13 +42,13 @@ export default async function HomePage() {
         </div>
       </div>
 
-      <Section id="teams" title="Teams" href="/teams" sample={s}><TeamGrid teams={data.teams} /></Section>
-      <Section id="players" title="Featured players" href="/players" sample={s}><PlayerList players={data.players} teams={data.teams} /></Section>
-      <Section id="auction" title="Auction" sample={s} className="pt-0"><AuctionBanner auction={data.auction} /></Section>
-      <Section id="videos" title="Latest highlights" href="/videos" sample={s}><VideoGrid videos={data.videos} /></Section>
-      <Section id="news" title="Latest news" href="/news" sample={s}><NewsList news={data.news} /></Section>
+      <Section id="teams" title="Teams" href="/teams" sample={s.teams}><TeamGrid teams={data.teams} /></Section>
+      <Section id="players" title="Players" href="/players" sample={s.players}><PlayerList players={data.players} /></Section>
+      <Section id="auction" title="Auction" sample={s.auction} className="pt-0"><AuctionBanner auction={data.auction} /></Section>
+      <Section id="videos" title="Latest highlights" href="/videos" sample={s.videos}><VideoGrid videos={data.videos} /></Section>
+      <Section id="news" title="Latest news" href="/news" sample={s.news}><NewsList news={data.news} /></Section>
 
-      <Section id="sponsors" title="Sponsors and partners" sample={s}>
+      <Section id="sponsors" title="Sponsors and partners" sample={s.sponsors}>
         <SponsorStrip sponsors={data.sponsors} />
       </Section>
 

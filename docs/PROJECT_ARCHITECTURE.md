@@ -64,12 +64,36 @@ Every API mutation: assertSameOrigin -> requirePermission(p) -> Zod parse -> ser
 | Permission | Super Admin | Admin | Scorer | Editor | Auction Mgr |
 |---|:-:|:-:|:-:|:-:|:-:|
 | dashboard:view | ✔ | ✔ | ✔ | ✔ | ✔ |
-| seasons:manage, teams:manage, registrations:review | ✔ | ✔ | | | |
+| seasons:manage, teams:manage (also squads), registrations:review | ✔ | ✔ | | | |
 | matches:manage | ✔ | ✔ | ✔ | | |
 | scoring:write | ✔ | | ✔ | | |
-| players:manage | ✔ | ✔ | | | ✔ |
+| players:manage (also unlocks private contact details) | ✔ | ✔ | | | |
+| tournaments:manage | ✔ | ✔ | | | |
+| league:read (view seasons, tournaments, teams, players, squads; no private details) | ✔ | ✔ | ✔ | ✔ | ✔ |
 | content:manage, streams:manage, sponsors:manage | ✔ | ✔ | | ✔ | |
 | auction:manage, auction:bid | ✔ | | | | ✔ |
 | users:manage, settings:manage, audit:read | ✔ | | | | |
 
 Defined once in `src/domain/permissions.ts` (explicit allow-lists per role) and locked by a matrix test. Phase 2 narrowed Admin (no scoring or auction) compared with Phase 1, to follow least privilege.
+
+Phase 3 change: Auction Manager lost `players:manage`. That permission now also reveals phone, address and date of birth, which the auction does not need; the role keeps read access to league data through `league:read`.
+
+## League domain (Phase 3)
+
+Request path for every change: `admin UI (client component)` -> `POST/PATCH/PUT /api/admin/...` -> `leagueMutation()` (same-origin check, then `requirePermission`, then body parsed by a strict Zod schema, then service, then `revalidateTag("league")`) -> `src/lib/services/*` (one Firestore transaction per operation, audit entry in the same transaction) -> pure rules in `src/domain/*` -> repositories.
+
+| Layer | Files | Rule |
+|---|---|---|
+| Pure rules | `src/domain/season-rules.ts`, `tournament-rules.ts`, `squad-rules.ts`, `ids.ts` | No Firebase imports. All business decisions (lifecycle, locks, eligibility, captains, transfer window) live here and are unit tested. |
+| Validation | `src/lib/validation/league.ts` | Strict schemas (unknown keys rejected, so no mass assignment). The same schemas run in the browser and on the server. |
+| Services | `src/lib/services/{seasons,tournaments,teams,players,squads,uploads}.ts` | The only code that writes league data. Reads first, then rules, then writes (Firestore requires it). |
+| Repositories | `src/lib/repositories/{seasons,tournaments,teams,players}.ts` | Mapping and queries only. |
+| Public reads | `src/lib/repositories/public-league.ts` | Whitelist mappers (a new admin field is not public until added), drafts/inactive hidden, cached 60 s with tag `league`. |
+| Routes | `src/app/api/admin/**` | Thin: permission, schema, service call. |
+
+Other decisions:
+- **Caching.** Public pages read through `unstable_cache` (60 s, tag `league`); mutation routes invalidate the tag, so edits appear immediately and visitors cost almost no reads. List pages that use `searchParams` render on demand but still hit the cache.
+- **Season-scoped joins are live.** Team and player names are read from the permanent record, not copied into season records. Renaming a team renames it in past seasons too. If frozen historical names are wanted later, add snapshots at registration; the deterministic participation documents make that a localised change.
+- **Uploads.** `POST /api/admin/uploads` (multipart) authorises per upload kind, rate-limits, verifies the real file type from magic bytes (JPEG, PNG, WebP only), enforces size, chooses the object name (`public/{kind}/{id}/...-{uuid}.{ext}`), writes through the Admin SDK, then stores the URL on the entity in a transaction that re-checks locks. A client can never set an image URL. The browser resizes and re-encodes before sending. Storage is behind the `ImageStore` interface in `src/lib/services/uploads.ts`, so replacing Firebase Storage is one adapter.
+- **Not supported (decision, not omission): a player in two teams of the same season.** The spec allowed this "if permitted by tournament rules". One `seasonPlayers` document per player per season makes it structurally impossible. Supporting it would need squad membership as separate documents; do that only if a real rule requires it.
+- **Tournament scheduling and scoring are intentionally absent** (Phase 4/5). Tournaments hold format, rules, points and participating teams only.

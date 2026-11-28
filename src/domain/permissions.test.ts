@@ -28,10 +28,10 @@ describe("permissions", () => {
 
   // Full matrix, so any change to a role is a deliberate, visible test edit.
   const expected: Record<Exclude<Role, "superAdmin">, Permission[]> = {
-    admin: ["dashboard:view", "seasons:manage", "matches:manage", "teams:manage", "players:manage", "registrations:review", "content:manage", "streams:manage", "sponsors:manage"],
-    scorer: ["dashboard:view", "matches:manage", "scoring:write"],
-    editor: ["dashboard:view", "content:manage", "streams:manage", "sponsors:manage"],
-    auctionManager: ["dashboard:view", "auction:manage", "auction:bid", "players:manage"],
+    admin: ["dashboard:view", "league:read", "seasons:manage", "tournaments:manage", "matches:manage", "teams:manage", "players:manage", "registrations:review", "content:manage", "streams:manage", "sponsors:manage"],
+    scorer: ["dashboard:view", "league:read", "matches:manage", "scoring:write"],
+    editor: ["dashboard:view", "league:read", "content:manage", "streams:manage", "sponsors:manage"],
+    auctionManager: ["dashboard:view", "league:read", "auction:manage", "auction:bid"],
   };
   for (const [role, perms] of Object.entries(expected) as [keyof typeof expected, Permission[]][]) {
     it(`${role} has exactly the documented permissions`, () => {
@@ -43,5 +43,12 @@ describe("permissions", () => {
     expect(can("editor", "auction:manage")).toBe(false);
     expect(can("scorer", "content:manage")).toBe(false);
     expect(can("auctionManager", "users:manage")).toBe(false);
+  });
+  it("every role can read league data, but only admin and super admin can change it", () => {
+    const writes: Permission[] = ["seasons:manage", "tournaments:manage", "teams:manage", "players:manage"];
+    for (const r of ROLES) {
+      expect(can(r, "league:read")).toBe(true);
+      for (const p of writes) expect(can(r, p)).toBe(r === "superAdmin" || r === "admin");
+    }
   });
 });

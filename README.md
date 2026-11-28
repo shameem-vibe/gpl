@@ -2,7 +2,7 @@
 
 Website and admin platform for the GPL village cricket league. Free-tier stack: Next.js on Vercel (Hobby), Firebase Spark (Auth + Firestore), Cloudinary free tier for images.
 
-**Status:** Phase 2 (authentication, RBAC, admin management). See `docs/ROADMAP.md` for what is implemented and what is planned.
+**Status:** Phase 3 (seasons, tournaments, teams, players, squads, uploads). See `docs/DEVELOPMENT_ROADMAP.md` for what is implemented and what is planned.
 
 ## Quick start
 ```bash
@@ -27,4 +27,4 @@ Super Admin (everything), Admin (content, teams, players, matches, registrations
 `dev`, `build`, `lint`, `typecheck`, `test` (unit), `test:rules` (Firestore + Storage rules on the emulators), `emulators`, `admin:bootstrap`.
 
 ## Docs
-`docs/PROJECT_ARCHITECTURE.md` · `docs/DATABASE_SCHEMA.md` · `docs/SECURITY.md` · `docs/SETUP.md` · `docs/DEPLOYMENT.md` · `docs/ROADMAP.md`
+`docs/PROJECT_ARCHITECTURE.md` · `docs/DATABASE_SCHEMA.md` · `docs/SECURITY.md` · `docs/SETUP.md` · `docs/DEPLOYMENT.md` · `docs/DEVELOPMENT_ROADMAP.md`

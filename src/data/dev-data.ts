@@ -3,15 +3,17 @@
  * Every section that renders this must show the "Sample data" badge.
  * Delete this file once the Firestore repositories are connected (Phase 3-4).
  */
-import type { AuctionSummary, MatchSummary, NewsItem, PlayerPublic, Sponsor, Team, VideoItem } from "@/types/domain";
+import type { AuctionSummary, MatchSummary, NewsItem, Sponsor, TeamSummary, VideoItem } from "@/types/domain";
 
-export const sampleTeams: Team[] = [
+export interface SamplePlayer { id: string; name: string; role: "batsman" | "bowler" | "all_rounder" | "wicketkeeper"; teamId: string }
+
+export const sampleTeams: TeamSummary[] = [
   { id: "t1", name: "Sample Team A", shortName: "STA", color: "#D4A93C" },
   { id: "t2", name: "Sample Team B", shortName: "STB", color: "#E5484D" },
   { id: "t3", name: "Sample Team C", shortName: "STC", color: "#4DA3FF" },
   { id: "t4", name: "Sample Team D", shortName: "STD", color: "#3DDC84" },
 ];
-const [A, B, C, D] = sampleTeams as [Team, Team, Team, Team];
+const [A, B, C, D] = sampleTeams as [TeamSummary, TeamSummary, TeamSummary, TeamSummary];
 
 export const sampleSeason = {
   name: "GPL Season 1", year: 2026, status: "Registration open",
@@ -38,11 +40,11 @@ export const sampleResults: MatchSummary[] = [
     scoreA: { teamId: "t1", runs: 99, wickets: 10, legalBalls: 108 }, scoreB: { teamId: "t4", runs: 100, wickets: 3, legalBalls: 96 }, resultText: "Sample Team D won by 7 wickets" },
 ];
 
-export const samplePlayers: PlayerPublic[] = [
-  { id: "p1", name: "Sample Player One", role: "Batter", teamId: "t1" },
-  { id: "p2", name: "Sample Player Two", role: "Bowler", teamId: "t2" },
-  { id: "p3", name: "Sample Player Three", role: "All-rounder", teamId: "t3" },
-  { id: "p4", name: "Sample Player Four", role: "Wicket-keeper", teamId: "t4" },
+export const samplePlayers: SamplePlayer[] = [
+  { id: "p1", name: "Sample Player One", role: "batsman", teamId: "t1" },
+  { id: "p2", name: "Sample Player Two", role: "bowler", teamId: "t2" },
+  { id: "p3", name: "Sample Player Three", role: "all_rounder", teamId: "t3" },
+  { id: "p4", name: "Sample Player Four", role: "wicketkeeper", teamId: "t4" },
 ];
 
 export const sampleAuction: AuctionSummary = { status: "upcoming", startsAt: "2026-11-30T19:00:00+06:00", playersInPool: 48, teams: 4, purseBdt: 100000 };

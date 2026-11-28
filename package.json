@@ -9,7 +9,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "emulators": "firebase emulators:start --only firestore,auth",
+    "emulators": "firebase emulators:start --only firestore,auth,storage",
     "test:rules": "firebase emulators:exec --only firestore,storage \"vitest run --config vitest.rules.config.ts\"",
     "admin:bootstrap": "node --env-file=.env.local scripts/bootstrap-super-admin.mjs"
   },

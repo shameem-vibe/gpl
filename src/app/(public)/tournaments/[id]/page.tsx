@@ -1,0 +1,56 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { TeamLogo } from "@/components/public/teams-players";
+import { PageHeader } from "@/components/shared/page-header";
+import { Section } from "@/components/shared/section";
+import { Badge } from "@/components/ui/badge";
+import { TOURNAMENT_FORMAT_LABELS, TOURNAMENT_STATUS_LABELS } from "@/lib/constants/league";
+import { getPublicTournament } from "@/lib/repositories/public-league";
+import { idSchema } from "@/lib/validation/league";
+
+export const revalidate = 60;
+type Props = { params: Promise<{ id: string }> };
+async function load(raw: string) {
+  const id = idSchema.safeParse(raw);
+  return id.success ? getPublicTournament(id.data) : null;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const d = await load((await params).id);
+  if (!d) return { title: "Tournament not found" };
+  return { title: d.tournament.name, description: d.tournament.description || `${d.tournament.name}: format, rules and teams.` };
+}
+
+export default async function TournamentPage({ params }: Props) {
+  const d = await load((await params).id);
+  if (!d) notFound();
+  const { tournament: t, season, teams } = d;
+  const fc = t.formatConfig;
+  const facts: [string, string][] = [
+    ["Format", [TOURNAMENT_FORMAT_LABELS[t.format], t.format === "round_robin" ? (fc.legs === 2 ? "home and away" : "single round") : "", t.format === "group_knockout" ? `${fc.groups} groups, top ${fc.advancePerGroup} advance` : "", fc.thirdPlacePlayoff ? "third-place playoff" : ""].filter(Boolean).join(", ")],
+    ["Teams", String(t.numberOfTeams)], ["Overs per innings", String(t.oversPerInnings)], ["Players per side", String(t.playersPerSide)],
+    ["Points", `Win ${t.pointsForWin}, tie ${t.pointsForTie}, no result ${t.pointsForNoResult}, loss ${t.pointsForLoss}`],
+    ...(t.maxOversPerBowler ? [["Max overs per bowler", String(t.maxOversPerBowler)] as [string, string]] : []),
+  ];
+  return (
+    <>
+      <PageHeader title={t.name} description={t.description || undefined} />
+      <div className="container pt-8 flex flex-wrap items-center gap-3">
+        <Badge variant={t.status === "ongoing" ? "live" : "gold"}>{TOURNAMENT_STATUS_LABELS[t.status]}</Badge>
+        {season ? <Link href={`/seasons/${season.id}`} className="text-gold hover:underline">{season.name}</Link> : null}
+      </div>
+      <Section title="Format and rules">
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{facts.map(([k, v]) => <div key={k} className="rounded-lg border border-chalk/10 p-4"><dt className="text-sm text-chalk-mute">{k}</dt><dd className="mt-1 text-lg">{v}</dd></div>)}</dl>
+        {fc.customNotes ? <p className="mt-6 whitespace-pre-line text-chalk-dim">{fc.customNotes}</p> : null}
+        {t.venues.length ? <div className="mt-6"><h3 className="text-2xl">Venues</h3><ul className="mt-2 text-chalk-dim">{t.venues.map((v) => <li key={v.name}>{v.name}{v.address ? `, ${v.address}` : ""}</li>)}</ul></div> : null}
+        {t.rules ? <div className="mt-6"><h3 className="text-2xl">Rules</h3><p className="mt-2 max-w-3xl whitespace-pre-line text-chalk-dim">{t.rules}</p></div> : null}
+      </Section>
+      <Section title="Participating teams" className="pt-0">
+        {teams.length === 0 ? <p className="text-chalk-mute">Teams have not been confirmed yet.</p> : (
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{teams.map((tm) => <li key={tm.id}><Link href={`/teams/${tm.id}`} className="flex items-center gap-4 rounded-lg border border-chalk/10 bg-pitch-800/50 p-4 hover:border-gold/50"><TeamLogo team={tm} /><span className="text-xl font-medium">{tm.name}</span></Link></li>)}</ul>
+        )}
+      </Section>
+    </>
+  );
+}

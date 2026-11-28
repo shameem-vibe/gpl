@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Facebook, Mail, MapPin, Phone, Youtube } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
-import { PUBLIC_NAV, SITE } from "@/lib/constants/site";
+import { LEAGUE_LINKS, PUBLIC_NAV, SITE } from "@/lib/constants/site";
 
 export function SiteFooter() {
   return (
@@ -18,7 +18,7 @@ export function SiteFooter() {
         <nav aria-label="Footer">
           <h2 className="text-xl">Explore</h2>
           <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-chalk-dim">
-            {PUBLIC_NAV.map((n) => (
+            {[...PUBLIC_NAV, ...LEAGUE_LINKS].map((n) => (
               <li key={n.href}><Link href={n.href} className="hover:text-gold">{n.label}</Link></li>
             ))}
           </ul>

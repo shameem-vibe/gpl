@@ -22,3 +22,9 @@ export const PUBLIC_NAV = [
   { href: "/news", label: "News" },
   { href: "/about", label: "About GPL" },
 ] as const;
+
+/** Extra league pages linked from the footer and sitemap. Kept out of the header, which has no room for more items. */
+export const LEAGUE_LINKS = [
+  { href: "/seasons", label: "Seasons" },
+  { href: "/tournaments", label: "Tournaments" },
+] as const;

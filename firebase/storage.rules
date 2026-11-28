@@ -1,10 +1,17 @@
 rules_version = '2';
 
-// DEFAULT DENY. No client may read or write any object.
-// Phase 2 has no uploads. Image uploads (Phase 3) go through signed Cloudinary uploads validated on the server
-// (MIME, size, extension). If Firebase Storage is adopted later, add narrowly scoped, validated rules here.
+// Phase 3. Images live under public/** and are world-readable BY OBJECT PATH (get), but:
+//  - listing is denied, so nobody can enumerate the bucket,
+//  - every client write is denied. Uploads go through /api/admin/uploads, which authorises the admin, sniffs the
+//    file's magic bytes, enforces size, picks the object name and writes with the Admin SDK (which bypasses rules).
+// Everything outside public/** is default-deny.
 service firebase.storage {
   match /b/{bucket}/o {
+    match /public/{allPaths=**} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if false;
+    }
     match /{allPaths=**} {
       allow read, write: if false;
     }

@@ -4,7 +4,7 @@ import { can, type Permission } from "@/domain/permissions";
 import { getCurrentAdmin, type AdminUser } from "@/lib/auth/session";
 
 export class HttpError extends Error {
-  constructor(public status: 400 | 401 | 403 | 404 | 409 | 429 | 500, message: string) { super(message); }
+  constructor(public status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 503, message: string) { super(message); }
 }
 
 /**
