@@ -4,7 +4,7 @@ import { LEAGUE_LINKS, PUBLIC_NAV, SITE } from "@/lib/constants/site";
 
 /** Static routes plus published seasons, tournaments, teams and (the first 500) active players. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const fixed = [...PUBLIC_NAV.map((n) => n.href as string), ...LEAGUE_LINKS.map((n) => n.href as string), "/register"];
+  const fixed = [...PUBLIC_NAV.map((n) => n.href as string), ...LEAGUE_LINKS.map((n) => n.href as string).filter((h) => h !== "/track-application"), "/register-player"];
   let dynamic: string[] = [];
   try {
     const e = await getSitemapEntities();

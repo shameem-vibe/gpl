@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { StorageImage } from "@/components/shared/storage-image";
-import { registrationState, todayInDhaka } from "@/domain/season-rules";
+import { RemoteImage } from "@/components/shared/remote-image";
+import { registrationAvailability } from "@/domain/registration-rules";
+import { todayInDhaka } from "@/domain/season-rules";
 import { SEASON_STATUS_LABELS, TOURNAMENT_FORMAT_LABELS, TOURNAMENT_STATUS_LABELS } from "@/lib/constants/league";
 import { formatDate } from "@/lib/utils/format";
 import type { PublicSeason, PublicTournament } from "@/types/league";
@@ -17,17 +18,20 @@ export function SeasonBadges({ season }: { season: Pick<PublicSeason, "status" |
   );
 }
 
-const REG = { not_started: "Registration opens soon", open: "Registration is open", closed: "Registration closed" } as const;
+/** Same rule the registration API enforces, so the page can never promise what the server will refuse. */
+export const isRegistrationOpen = (s: PublicSeason) => registrationAvailability(s, todayInDhaka()) === "open";
 export const registrationLine = (s: PublicSeason) => {
-  const state = registrationState(s, todayInDhaka());
-  return state === "open" ? `${REG.open} until ${day(s.registrationEndDate)}` : state === "not_started" ? `${REG.not_started} on ${day(s.registrationStartDate)}` : REG.closed;
+  const state = registrationAvailability(s, todayInDhaka());
+  return state === "open" ? `Registration is open until ${day(s.registrationEndDate)}`
+    : state === "not_started" ? `Registration opens on ${day(s.registrationStartDate)}`
+    : state === "disabled" ? "Registration is not open yet" : "Registration closed";
 };
 
 export function SeasonCard({ season }: { season: PublicSeason }) {
   return (
     <Link href={`/seasons/${season.id}`} className="group flex h-full flex-col overflow-hidden rounded-lg border border-chalk/10 bg-pitch-800/50 hover:border-gold/50">
       <div className="stripes flex h-28 items-center justify-center bg-pitch-900">
-        {season.bannerUrl ? <StorageImage src={season.bannerUrl} alt="" width={640} height={112} className="h-full w-full object-cover" /> : <span aria-hidden className="font-display text-6xl text-chalk/15">{season.year}</span>}
+        <RemoteImage src={season.bannerUrl} alt="" width={640} height={112} className="h-full w-full object-cover" fallback={<span aria-hidden className="font-display text-6xl text-chalk/15">{season.year}</span>} />
       </div>
       <div className="flex flex-1 flex-col gap-2 p-5">
         <div className="flex items-center justify-between gap-2"><h3 className="text-2xl group-hover:text-gold">{season.name}</h3></div>

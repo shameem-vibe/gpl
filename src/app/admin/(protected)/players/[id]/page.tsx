@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
-import { ImageUploader } from "@/components/admin/league/image-uploader";
+import { RemoteImage } from "@/components/shared/remote-image";
 import { BackLink, DefList, LoadError, load, PageTitle, ParticipationBadge, PlayerStatusBadge, RegistrationBadge, SeasonStatusBadge } from "@/components/admin/league/page-kit";
 import { PlayerFormDialog } from "@/components/admin/league/player-controls";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { can } from "@/domain/permissions";
 import { requirePagePermission } from "@/lib/auth/guard";
-import { isStorageConfigured } from "@/lib/firebase/admin";
 import { BATTING_STYLE_LABELS, BOWLING_STYLE_LABELS, PLAYING_ROLE_LABELS } from "@/lib/constants/league";
 import { getPlayer, getPlayerPrivate, listPlayerSeasons, listSquadHistory } from "@/lib/repositories/players";
 import { listSeasons } from "@/lib/repositories/seasons";
@@ -50,7 +49,7 @@ export default async function PlayerDetailPage({ params }: { params: Promise<{ i
         <Card>
           <CardHeader><CardTitle>Public profile</CardTitle></CardHeader>
           <CardContent className="space-y-5">
-            <ImageUploader kind="player-photo" entityId={player.id} currentUrl={player.profileImageUrl} label="Photograph" maxEdge={800} enabled={canManage} storageReady={isStorageConfigured()} />
+            <div><div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-md border border-chalk/15 bg-pitch-950"><RemoteImage src={player.profileImageUrl} alt={`Photograph of ${player.fullName}`} width={112} height={112} className="h-full w-full object-cover" fallback={<span className="px-1 text-center text-xs text-chalk-mute">{player.profileImageUrl ? "Link not loading" : "No photo"}</span>} /></div><p className="mt-2 text-xs text-chalk-mute">A link to a picture hosted elsewhere. Change it with Edit player.</p></div>
             <DefList items={[
               ["Role", PLAYING_ROLE_LABELS[player.playingRole]], ["Village", player.village], ["Batting", BATTING_STYLE_LABELS[player.battingStyle]], ["Bowling", BOWLING_STYLE_LABELS[player.bowlingStyle]],
               ["Preferred jersey", player.jerseyNumber === null ? "" : `#${player.jerseyNumber}`],

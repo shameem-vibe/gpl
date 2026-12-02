@@ -3,6 +3,7 @@ import { ID_PATTERN } from "@/domain/ids";
 import { validateSeasonDates } from "@/domain/season-rules";
 import { normalizeFormatConfig, validateTournamentSettings, MAX_TEAMS, MIN_TEAMS } from "@/domain/tournament-rules";
 import { MAX_SQUAD_SIZE } from "@/domain/squad-rules";
+import { optionalImageUrl } from "@/lib/validation/image-url";
 import {
   BATTING_STYLES, BOWLING_STYLES, PLAYER_STATUSES, PLAYING_ROLES, PARTICIPATION_STATUSES, REGISTRATION_STATUSES,
   SEASON_STATUSES, TEAM_STATUSES, TOURNAMENT_FORMATS, TOURNAMENT_STATUSES,
@@ -10,9 +11,9 @@ import {
 
 export const idSchema = z.string().regex(ID_PATTERN, "Invalid id.");
 
-const text = (min: number, max: number, label: string) =>
+export const text = (min: number, max: number, label: string) =>
   z.string().trim().min(min, `${label} must be at least ${min} characters.`).max(max, `${label} must be at most ${max} characters.`);
-const longText = (max: number, label: string) => z.string().trim().max(max, `${label} must be at most ${max} characters.`);
+export const longText = (max: number, label: string) => z.string().trim().max(max, `${label} must be at most ${max} characters.`);
 
 const isRealDate = (v: string) => {
   const d = new Date(`${v}T00:00:00Z`);
@@ -31,8 +32,10 @@ const seasonFields = {
   endDate: dateOnly,
   registrationStartDate: dateOnly,
   registrationEndDate: dateOnly,
+  logoUrl: optionalImageUrl,
+  bannerUrl: optionalImageUrl,
 };
-export const createSeasonSchema = z.object({ ...seasonFields, description: seasonFields.description.default("") }).strict()
+export const createSeasonSchema = z.object({ ...seasonFields, description: seasonFields.description.default(""), logoUrl: optionalImageUrl.default(null), bannerUrl: optionalImageUrl.default(null) }).strict()
   .superRefine((v, ctx) => { const m = validateSeasonDates(v); if (m) ctx.addIssue({ code: "custom", message: m }); });
 export const updateSeasonSchema = z.object(seasonFields).partial().strict()
   .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update." });
@@ -65,6 +68,7 @@ const tournamentFields = {
   pointsForLoss: intIn(0, 10, "Points for a loss"),
   rules: longText(5000, "Rules"),
   venues: z.array(venueSchema).max(20, "At most 20 venues."),
+  logoUrl: optionalImageUrl,
 };
 export const createTournamentSchema = z.object({
   seasonId: idSchema,
@@ -79,6 +83,7 @@ export const createTournamentSchema = z.object({
   pointsForLoss: tournamentFields.pointsForLoss.default(0),
   rules: tournamentFields.rules.default(""),
   venues: tournamentFields.venues.default([]),
+  logoUrl: optionalImageUrl.default(null),
 }).strict().superRefine((v, ctx) => {
   const m = validateTournamentSettings({ ...v, formatConfig: normalizeFormatConfig(v.format, v.formatConfig) });
   if (m) ctx.addIssue({ code: "custom", message: m });
@@ -96,8 +101,9 @@ const teamFields = {
   secondaryColor: hexColor,
   description: longText(1000, "Description"),
   ownerName: longText(80, "Owner name"),
+  logoUrl: optionalImageUrl,
 };
-export const createTeamSchema = z.object({ ...teamFields, description: teamFields.description.default(""), ownerName: teamFields.ownerName.default("") }).strict();
+export const createTeamSchema = z.object({ ...teamFields, description: teamFields.description.default(""), ownerName: teamFields.ownerName.default(""), logoUrl: optionalImageUrl.default(null) }).strict();
 export const updateTeamSchema = z.object({ ...teamFields, status: z.enum(TEAM_STATUSES) }).partial().strict()
   .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update." });
 
@@ -111,12 +117,12 @@ export const captainsSchema = z.object({ captainPlayerId: idSchema.nullable(), v
 export const phoneSchema = z.string().trim()
   .transform((v) => v.replace(/[\s-]/g, "").replace(/^(\+?88)/, ""))
   .pipe(z.string().regex(/^01[3-9]\d{8}$/, "Enter a valid Bangladeshi mobile number (01XXXXXXXXX)."));
-const dobSchema = dateOnly.refine((v) => {
+export const dobSchema = dateOnly.refine((v) => {
   const age = (Date.now() - new Date(`${v}T00:00:00Z`).getTime()) / (365.25 * 24 * 3600 * 1000);
   return age >= 8 && age <= 80;
 }, "Date of birth must give an age between 8 and 80.");
-const emailOptional = z.union([z.literal(""), z.string().trim().toLowerCase().email("Enter a valid email address.").max(254)]).transform((v) => (v === "" ? null : v));
-const jersey = intIn(0, 99, "Jersey number").nullable();
+export const emailOptional = z.union([z.literal(""), z.string().trim().toLowerCase().email("Enter a valid email address.").max(254)]).transform((v) => (v === "" ? null : v));
+export const jersey = intIn(0, 99, "Jersey number").nullable();
 
 const playerFields = {
   fullName: text(2, 80, "Full name"),
@@ -131,6 +137,7 @@ const playerFields = {
   jerseyNumber: jersey,
   biography: longText(1500, "Biography"),
   previousExperience: longText(1500, "Previous experience"),
+  profileImageUrl: optionalImageUrl,
 };
 export const createPlayerSchema = z.object({
   ...playerFields,
@@ -138,6 +145,7 @@ export const createPlayerSchema = z.object({
   jerseyNumber: jersey.default(null),
   biography: playerFields.biography.default(""),
   previousExperience: playerFields.previousExperience.default(""),
+  profileImageUrl: optionalImageUrl.default(null),
 }).strict();
 export const updatePlayerSchema = z.object({ ...playerFields, status: z.enum(PLAYER_STATUSES) }).partial().strict()
   .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update." });
@@ -160,11 +168,6 @@ export const squadChangeSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("transfer"), playerId: idSchema, toTeamId: idSchema, jerseyNumber: jersey.optional() }).strict(),
 ]);
 export { MAX_SQUAD_SIZE };
-
-// ---------- Uploads ----------
-export const UPLOAD_KINDS = ["season-logo", "season-banner", "tournament-logo", "team-logo", "player-photo"] as const;
-export type UploadKind = (typeof UPLOAD_KINDS)[number];
-export const uploadTargetSchema = z.object({ kind: z.enum(UPLOAD_KINDS), entityId: idSchema }).strict();
 
 // ---------- List queries (page search params) ----------
 export const playerListQuerySchema = z.object({

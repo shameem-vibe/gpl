@@ -11,7 +11,7 @@
 | Need | Choice | Why |
 |---|---|---|
 | Trusted server code | Next.js Route Handlers + Admin SDK | Cloud Functions require the Blaze plan |
-| Image storage | Cloudinary free tier (signed uploads) | Firebase Storage requires Blaze for new projects |
+| Images | Optional https links to pictures hosted elsewhere (no uploads, no Firebase Storage) | Storage needs the paid Blaze plan, which this project does not use |
 | Bot protection | Cloudflare Turnstile + App Check (reCAPTCHA v3) | Free |
 | Live updates | One Firestore listener on one small `liveState` doc | Keeps reads under the 50k/day Spark quota; fallback is polling |
 
@@ -86,7 +86,7 @@ Request path for every change: `admin UI (client component)` -> `POST/PATCH/PUT 
 |---|---|---|
 | Pure rules | `src/domain/season-rules.ts`, `tournament-rules.ts`, `squad-rules.ts`, `ids.ts` | No Firebase imports. All business decisions (lifecycle, locks, eligibility, captains, transfer window) live here and are unit tested. |
 | Validation | `src/lib/validation/league.ts` | Strict schemas (unknown keys rejected, so no mass assignment). The same schemas run in the browser and on the server. |
-| Services | `src/lib/services/{seasons,tournaments,teams,players,squads,uploads}.ts` | The only code that writes league data. Reads first, then rules, then writes (Firestore requires it). |
+| Services | `src/lib/services/{seasons,tournaments,teams,players,squads}.ts` | The only code that writes league data. Reads first, then rules, then writes (Firestore requires it). |
 | Repositories | `src/lib/repositories/{seasons,tournaments,teams,players}.ts` | Mapping and queries only. |
 | Public reads | `src/lib/repositories/public-league.ts` | Whitelist mappers (a new admin field is not public until added), drafts/inactive hidden, cached 60 s with tag `league`. |
 | Routes | `src/app/api/admin/**` | Thin: permission, schema, service call. |
@@ -94,6 +94,33 @@ Request path for every change: `admin UI (client component)` -> `POST/PATCH/PUT 
 Other decisions:
 - **Caching.** Public pages read through `unstable_cache` (60 s, tag `league`); mutation routes invalidate the tag, so edits appear immediately and visitors cost almost no reads. List pages that use `searchParams` render on demand but still hit the cache.
 - **Season-scoped joins are live.** Team and player names are read from the permanent record, not copied into season records. Renaming a team renames it in past seasons too. If frozen historical names are wanted later, add snapshots at registration; the deterministic participation documents make that a localised change.
-- **Uploads.** `POST /api/admin/uploads` (multipart) authorises per upload kind, rate-limits, verifies the real file type from magic bytes (JPEG, PNG, WebP only), enforces size, chooses the object name (`public/{kind}/{id}/...-{uuid}.{ext}`), writes through the Admin SDK, then stores the URL on the entity in a transaction that re-checks locks. A client can never set an image URL. The browser resizes and re-encodes before sending. Storage is behind the `ImageStore` interface in `src/lib/services/uploads.ts`, so replacing Firebase Storage is one adapter.
+- **Images are links.** Every image field (`logoUrl`, `bannerUrl`, `profileImageUrl`, and the application's `photoUrl`) is an optional https link validated by one shared pure module, `src/lib/validation/image-url.ts`, used by the browser forms and the server schemas alike. Rules: https only, at most 500 characters, a real domain (no IP addresses, `localhost`, `*.local`, `*.internal`), no user:password, default port, and, when `NEXT_PUBLIC_IMAGE_HOSTS` is set, only those hosts. Links are saved through the ordinary create/edit forms (so audit and lock rules apply with no extra code). Pages draw them with `RemoteImage`, which re-checks the link, sends no Referer, loads lazily and falls back to initials or a placeholder if the link is dead.
 - **Not supported (decision, not omission): a player in two teams of the same season.** The spec allowed this "if permitted by tournament rules". One `seasonPlayers` document per player per season makes it structurally impossible. Supporting it would need squad membership as separate documents; do that only if a real rule requires it.
 - **Tournament scheduling and scoring are intentionally absent** (Phase 4/5). Tournaments hold format, rules, points and participating teams only.
+
+## Player registration (Phase 4)
+
+### Request paths
+- **Apply:** browser form (React Hook Form + the shared Zod schema) -> `POST /api/registration` (JSON; the optional photograph is a link inside it) -> `guardPublic()` (REGISTRATION_SECRET present, same-origin, App Check if enforced, in-memory burst limit, durable Firestore-backed limit) -> strict schema (honeypot, no privileged fields, safe photo link) -> `submitApplication()` (season re-validated by the server, ONE transaction for application + reference + duplicate lock + history + audit) -> `/registration-success?ref=...`.
+- **Track / reply:** `POST /api/registration/track` and `/respond` with reference + mobile number. A wrong reference and a wrong number give the same answer. Only a whitelisted status shape is returned. A reply moves `additional_info_requested` back to `submitted` and is appended to the history; no second application is ever created.
+- **Review:** `/admin/registrations` and `/admin/registrations/[id]` (server components, permission `registrations:review`) -> `POST /api/admin/registrations/[id]/status|notes` through `leagueMutation()` -> `registration-admin` service -> pure rules in `src/domain/registration-rules.ts`.
+
+### Modules
+| Concern | Files |
+|---|---|
+| Pure rules: lifecycle, availability, reference format, identity matching | `src/domain/registration-rules.ts` |
+| Schemas (shared by browser and server) | `src/lib/validation/registration.ts` |
+| Public side | `src/lib/services/registration.ts` (submit, track, respond), `src/lib/api/public-route.ts`, `src/app/api/registration/**` |
+| Admin side | `src/lib/services/registration-admin.ts` (status changes, notes, approval), `src/lib/repositories/registrations.ts`, `src/lib/repositories/player-matching.ts` |
+| Abuse protection | `src/lib/security/{registration-secret,durable-rate-limit,app-check}.ts` |
+| Notifications | `src/lib/notifications/index.ts` |
+| UI | `src/components/public/registration/*`, `src/components/admin/league/registration-controls.tsx`, pages under `(public)/register-player`, `registration-success`, `track-application`, `admin/(protected)/registrations` |
+
+### Reuse of Phase 3 (nothing duplicated)
+Player documents are built by `buildPlayerDocs()` (extracted from `createPlayer`, which now uses it too), season participation uses the deterministic `{seasonId}_{playerId}` id and the same lock rule as `enrollPlayerInSeason`, images are links validated by the same `image-url` rules, audit through `auditIn`, permissions through `requirePermission`. RBAC gained no new permission: `registrations:review` (Admin, Super Admin) already existed; the season switch uses `seasons:manage`.
+
+### Key decisions
+- **The server owns the season.** The form's `seasonId` is only a request; every submission re-evaluates `registrationAvailability()` inside the transaction. Several open seasons produce a season selector, defaulting to the current one.
+- **Approval is idempotent, serialised and identity-checked.** See DATABASE_SCHEMA "Approval transaction". A strong identity match must be linked, a link must verify against the player's private profile, a new player is never created beside a strong match, and no team is assigned.
+- **Why no Turnstile:** the brief asked for Firebase App Check, which is already in the stack. App Check + honeypot + durable per-IP limits + one-live-application-per-person is enough for a village league without adding a third-party script and CSP surface. The `guardPublic()` function is the single place to add another check.
+- **Notifications are an interface, not a feature.** The default provider does nothing and the admin UI says so.

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, firstIssue, numOrNull, useMutation } from "@/components/admin/league/form-kit";
+import { ImageUrlInput } from "@/components/shared/image-url-field";
 import { apiRequest } from "@/lib/client/api";
 import {
   BATTING_STYLE_LABELS, BOWLING_STYLE_LABELS, PARTICIPATION_STATUS_LABELS, PLAYER_STATUS_LABELS, PLAYING_ROLE_LABELS, REGISTRATION_STATUS_LABELS,
@@ -27,7 +28,7 @@ export function PlayerFormDialog({ player, privateProfile }: { player?: Player; 
     email: privateProfile?.email ?? "", address: privateProfile?.address ?? "", village: player?.village ?? "Gobindapur",
     playingRole: player?.playingRole ?? "batsman", battingStyle: player?.battingStyle ?? "right_hand", bowlingStyle: player?.bowlingStyle ?? "none",
     jerseyNumber: player?.jerseyNumber === null || player?.jerseyNumber === undefined ? "" : String(player.jerseyNumber),
-    biography: player?.biography ?? "", previousExperience: player?.previousExperience ?? "", status: player?.status ?? "active",
+    biography: player?.biography ?? "", previousExperience: player?.previousExperience ?? "", profileImageUrl: player?.profileImageUrl ?? "", status: player?.status ?? "active",
   };
   const [v, setV] = useState<Record<keyof typeof initial, string>>(initial);
   const set = (k: keyof typeof initial) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setV((x) => ({ ...x, [k]: e.target.value }));
@@ -70,6 +71,7 @@ export function PlayerFormDialog({ player, privateProfile }: { player?: Player; 
             <Field id="p-bat" label="Batting style"><Select id="p-bat" value={v.battingStyle} onChange={set("battingStyle")} disabled={pending}>{BATTING_STYLES.map((r) => <option key={r} value={r}>{BATTING_STYLE_LABELS[r]}</option>)}</Select></Field>
             <Field id="p-bowl" label="Bowling style"><Select id="p-bowl" value={v.bowlingStyle} onChange={set("bowlingStyle")} disabled={pending}>{BOWLING_STYLES.map((r) => <option key={r} value={r}>{BOWLING_STYLE_LABELS[r]}</option>)}</Select></Field>
           </div>
+          <Field id="p-photo" label="Photograph link (public, optional)" hint="A direct https link to a picture hosted elsewhere."><ImageUrlInput id="p-photo" label="the player" value={v.profileImageUrl} onChange={(x) => setV((y) => ({ ...y, profileImageUrl: x }))} disabled={pending} /></Field>
           <Field id="p-bio" label="Biography (public)"><Textarea id="p-bio" value={v.biography} onChange={set("biography")} disabled={pending} /></Field>
           <Field id="p-exp" label="Previous experience (public)"><Textarea id="p-exp" value={v.previousExperience} onChange={set("previousExperience")} disabled={pending} /></Field>
           {editing ? (

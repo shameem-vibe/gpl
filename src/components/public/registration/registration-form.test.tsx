@@ -1,0 +1,40 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/lib/firebase/client", () => ({ getAppCheckToken: async () => null }));
+
+import { RegistrationForm } from "./registration-form";
+
+const season = (id: string, name: string, isCurrent = false) => ({ id, name, year: 2026, registrationEndDate: "2026-11-30", isCurrent });
+const render = (seasons = [season("s1", "GPL Season 1", true)]) => renderToStaticMarkup(createElement(RegistrationForm, { seasons, defaultSeasonId: seasons[0]!.id }));
+
+describe("public registration form", () => {
+  it("asks for the photograph as an OPTIONAL link: no file input anywhere", () => {
+    const html = render();
+    expect(html).not.toContain('type="file"');
+    expect(html).toContain('id="photoUrl"');
+    expect(html).toContain('type="url"');
+    expect(html).toMatch(/Photograph link[\s\S]*?\(optional\)/);
+  });
+  it("contains every field the brief asks for", () => {
+    const html = render();
+    for (const id of ["fullName", "dateOfBirth", "phoneNumber", "email", "village", "address", "playingRole", "battingStyle", "bowlingStyle", "previousExperience", "previousTeam", "preferredJerseyNumber", "additionalInformation"]) expect(html, id).toContain(`id="${id}"`);
+    for (const label of ["Batsman", "Bowler", "All-rounder", "Wicketkeeper", "Right-hand bat", "Left-hand bat", "Right-arm fast", "Right-arm medium", "Right-arm spin", "Left-arm fast", "Left-arm medium", "Left-arm spin", "Not applicable"]) expect(html, label).toContain(label);
+  });
+  it("has the consent checkbox and a hidden honeypot, and marks required fields", () => {
+    const html = render();
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain("privacy policy");
+    expect(html).toContain('id="website"');
+    expect(html).toContain('tabindex="-1"');
+    expect(html).toMatch(/Full name<span[^>]*> \*/);
+  });
+  it("shows a season selector only when more than one season is open", () => {
+    expect(render()).not.toContain('id="seasonId" ');
+    const many = render([season("s1", "GPL Season 1", true), season("s2", "Winter Cup")]);
+    expect(many).toContain("Winter Cup");
+    expect(many).toContain("GPL Season 1 (current)");
+  });
+});

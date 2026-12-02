@@ -2,7 +2,8 @@ import { defineConfig } from "vitest/config";
 import path from "node:path";
 
 export default defineConfig({
-  test: { include: ["src/**/*.test.ts", "tests/unit/**/*.test.ts"] },
+  esbuild: { jsx: "automatic" }, // same JSX runtime as Next.js, so component tests can render
+  test: { include: ["src/**/*.test.{ts,tsx}", "tests/unit/**/*.test.ts"] },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

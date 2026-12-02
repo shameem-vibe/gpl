@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { day } from "@/components/public/league-bits";
 import { PLAYING_ROLE_LABELS, SEASON_STATUS_LABELS } from "@/lib/constants/league";
 import { getCurrentPublicSeason, getPublicSquad, getPublicTeam, getPublicTeamSeasons } from "@/lib/repositories/public-league";
+import { isSafeImageUrl } from "@/lib/validation/image-url";
 import { idSchema } from "@/lib/validation/league";
 import { Users } from "lucide-react";
 
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = idSchema.safeParse((await params).id);
   const t = id.success ? await getPublicTeam(id.data) : null;
   if (!t) return { title: "Team not found" };
-  return { title: t.name, description: t.description || `${t.name}: squad and season record.`, openGraph: { title: t.name, images: t.logoUrl ? [t.logoUrl] : undefined } };
+  return { title: t.name, description: t.description || `${t.name}: squad and season record.`, openGraph: { title: t.name, images: isSafeImageUrl(t.logoUrl) ? [t.logoUrl] : undefined } };
 }
 
 export default async function TeamPage({ params, searchParams }: Props) {

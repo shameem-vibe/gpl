@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
-import { StorageImage } from "@/components/shared/storage-image";
+import { RemoteImage } from "@/components/shared/remote-image";
 import { PLAYING_ROLE_LABELS } from "@/lib/constants/league";
 import type { PlayerPublicProfile, PublicTeam } from "@/types/league";
 
 export function TeamLogo({ team, size = 56 }: { team: Pick<PublicTeam, "name" | "shortName" | "logoUrl" | "primaryColor">; size?: number }) {
   return (
     <span className="flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-pitch-950 font-display text-chalk-dim" style={{ width: size, height: size, boxShadow: `inset 0 0 0 2px ${team.primaryColor}` }}>
-      {team.logoUrl ? <StorageImage src={team.logoUrl} alt={`${team.name} logo`} width={size} height={size} className="h-full w-full object-cover" /> : <span aria-hidden>{team.shortName}</span>}
+      <RemoteImage src={team.logoUrl} alt={`${team.name} logo`} width={size} height={size} className="h-full w-full object-cover" fallback={<span aria-hidden>{team.shortName}</span>} />
     </span>
   );
 }
@@ -35,8 +35,8 @@ export function TeamGrid({ teams }: { teams: PublicTeam[] }) {
 export function PlayerAvatar({ player, size = 48 }: { player: Pick<PlayerPublicProfile, "fullName" | "profileImageUrl">; size?: number }) {
   const initials = player.fullName.split(" ").map((w) => w[0]).slice(0, 2).join("");
   return (
-    <span aria-hidden={!player.profileImageUrl} className="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-pitch-700 font-display text-gold" style={{ width: size, height: size, fontSize: size / 2.4 }}>
-      {player.profileImageUrl ? <StorageImage src={player.profileImageUrl} alt={player.fullName} width={size} height={size} className="h-full w-full object-cover" /> : initials}
+    <span className="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-pitch-700 font-display text-gold" style={{ width: size, height: size, fontSize: size / 2.4 }}>
+      <RemoteImage src={player.profileImageUrl} alt={player.fullName} width={size} height={size} className="h-full w-full object-cover" fallback={<>{initials}</>} />
     </span>
   );
 }

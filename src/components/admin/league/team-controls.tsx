@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, firstIssue, useMutation } from "@/components/admin/league/form-kit";
+import { ImageUrlInput } from "@/components/shared/image-url-field";
 import { apiRequest } from "@/lib/client/api";
 import { TEAM_STATUS_LABELS } from "@/lib/constants/league";
 import { createTeamSchema, updateTeamSchema } from "@/lib/validation/league";
@@ -20,7 +21,7 @@ export function TeamFormDialog({ team }: { team?: Team }) {
   const { pending, error, setError, run, router } = useMutation();
   const initial = {
     name: team?.name ?? "", shortName: team?.shortName ?? "", primaryColor: team?.primaryColor ?? "#D4A93C", secondaryColor: team?.secondaryColor ?? "#FFFFFF",
-    ownerName: team?.ownerName ?? "", description: team?.description ?? "", status: (team?.status ?? "active") as TeamStatus,
+    ownerName: team?.ownerName ?? "", description: team?.description ?? "", logoUrl: team?.logoUrl ?? "", status: (team?.status ?? "active") as TeamStatus,
   };
   const [v, setV] = useState(initial);
   const set = (k: keyof typeof initial) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setV((x) => ({ ...x, [k]: e.target.value }));
@@ -58,6 +59,7 @@ export function TeamFormDialog({ team }: { team?: Team }) {
             <Field id="t-c2" label="Secondary colour"><Input id="t-c2" type="color" value={v.secondaryColor} onChange={set("secondaryColor")} disabled={pending} className="p-1" /></Field>
           </div>
           <Field id="t-owner" label="Owner" hint="Default owner. Each season records its own owner when the team is registered."><Input id="t-owner" value={v.ownerName} onChange={set("ownerName")} disabled={pending} /></Field>
+          <Field id="t-logo" label="Logo link (optional)" hint="A direct https link to a picture hosted elsewhere."><ImageUrlInput id="t-logo" label="team logo" value={v.logoUrl} onChange={(x) => setV((y) => ({ ...y, logoUrl: x }))} disabled={pending} /></Field>
           <Field id="t-desc" label="Description"><Textarea id="t-desc" value={v.description} onChange={set("description")} disabled={pending} /></Field>
           {editing ? (
             <Field id="t-status" label="Status" hint="Inactive teams are hidden from the public team list and cannot be registered in new seasons.">

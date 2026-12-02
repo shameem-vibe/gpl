@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   captainsSchema, createPlayerSchema, createSeasonSchema, createTeamSchema, createTournamentSchema, squadChangeSchema,
-  updatePlayerSchema, updateSeasonSchema, uploadTargetSchema,
+  updatePlayerSchema, updateSeasonSchema,
 } from "./league";
 import { playerInput as serviceInput, seasonInput, teamInput } from "../../../tests/helpers/league-env";
 
@@ -58,7 +58,26 @@ describe("league validation", () => {
     expect(squadChangeSchema.safeParse({ action: "transfer", playerId: "p1", toTeamId: "../x" }).success).toBe(false);
     expect(squadChangeSchema.safeParse({ action: "delete", playerId: "p1" }).success).toBe(false);
     expect(captainsSchema.safeParse({ captainPlayerId: null, viceCaptainPlayerId: "p2" }).success).toBe(true);
-    expect(uploadTargetSchema.safeParse({ kind: "team-logo", entityId: "t1" }).success).toBe(true);
-    expect(uploadTargetSchema.safeParse({ kind: "../../etc", entityId: "t1" }).success).toBe(false);
+  });
+
+  it("image links are optional everywhere: empty or missing means none, and bad links are refused", () => {
+    expect(createSeasonSchema.parse(seasonInput)).toMatchObject({ logoUrl: null, bannerUrl: null });
+    expect(createSeasonSchema.parse({ ...seasonInput, logoUrl: "", bannerUrl: "  " })).toMatchObject({ logoUrl: null, bannerUrl: null });
+    expect(createSeasonSchema.parse({ ...seasonInput, logoUrl: "https://example.com/l.png" }).logoUrl).toBe("https://example.com/l.png");
+    expect(createTeamSchema.parse(teamInput).logoUrl).toBeNull();
+    expect(createPlayerSchema.parse(playerInput).profileImageUrl).toBeNull();
+    expect(createPlayerSchema.parse({ ...playerInput, profileImageUrl: "https://i.imgur.com/p.jpg" }).profileImageUrl).toBe("https://i.imgur.com/p.jpg");
+    expect(createTournamentSchema.parse({ seasonId: "s1", name: "Cup", format: "round_robin", numberOfTeams: 4, oversPerInnings: 10 }).logoUrl).toBeNull();
+    for (const bad of ["javascript:alert(1)", "http://example.com/a.png", "data:image/png;base64,AAAA", "https://127.0.0.1/a.png", "https://user:pw@example.com/a.png", "not a url"]) {
+      expect(createTeamSchema.safeParse({ ...teamInput, logoUrl: bad }).success, bad).toBe(false);
+      expect(createPlayerSchema.safeParse({ ...playerInput, profileImageUrl: bad }).success, bad).toBe(false);
+      expect(updateSeasonSchema.safeParse({ bannerUrl: bad }).success, bad).toBe(false);
+    }
+  });
+  it("an update can set, change or clear an image link", () => {
+    expect(updateSeasonSchema.parse({ logoUrl: "https://example.com/l.png" })).toEqual({ logoUrl: "https://example.com/l.png" });
+    expect(updateSeasonSchema.parse({ logoUrl: "" })).toEqual({ logoUrl: null });
+    expect(updatePlayerSchema.parse({ profileImageUrl: "" })).toEqual({ profileImageUrl: null });
+    expect(updatePlayerSchema.safeParse({ profileImagePath: "x" }).success).toBe(false); // no storage paths any more
   });
 });

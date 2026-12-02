@@ -36,7 +36,7 @@ export function SiteHeader() {
         </nav>
         <div className="flex items-center gap-2">
           <Button asChild size="sm" className="hidden sm:inline-flex">
-            <Link href="/register">Register as a player</Link>
+            <Link href="/register-player">Register as a player</Link>
           </Button>
           <Button
             variant="ghost" size="icon" className="xl:hidden"
@@ -63,7 +63,7 @@ export function SiteHeader() {
               </li>
             ))}
             <li className="pt-2">
-              <Button asChild className="w-full"><Link href="/register" onClick={() => setOpen(false)}>Register as a player</Link></Button>
+              <Button asChild className="w-full"><Link href="/register-player" onClick={() => setOpen(false)}>Register as a player</Link></Button>
             </li>
           </ul>
         </nav>

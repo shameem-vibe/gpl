@@ -14,7 +14,7 @@ import type { CreateTeamInput, UpdateTeamInput } from "@/lib/validation/league";
 import { actorOf, allocateRef, auditIn, diffChanges, notFound } from "@/lib/services/shared";
 import type { Season } from "@/types/league";
 
-const EDITABLE = ["name", "shortName", "primaryColor", "secondaryColor", "description", "ownerName"] as const;
+const EDITABLE = ["name", "shortName", "primaryColor", "secondaryColor", "description", "ownerName", "logoUrl"] as const;
 
 function assertSeasonOpen(season: Season | null): Season {
   if (!season) throw notFound("Season");
@@ -27,7 +27,7 @@ export async function createTeam(actor: AdminUser, input: CreateTeamInput): Prom
   return adminDb().runTransaction(async (tx) => {
     const ref = await allocateRef(tx, teamsCol(), base);
     tx.create(ref, {
-      ...input, logoUrl: null, logoPath: null, status: "active",
+      ...input, status: "active",
       createdAt: serverTimestamp(), createdBy: actor.uid, updatedAt: serverTimestamp(), updatedBy: actor.uid, schemaVersion: 1,
     });
     auditIn(tx, { actor: actorOf(actor), action: "team.create", targetType: "team", targetId: ref.id, summary: `Created team ${input.name}` });

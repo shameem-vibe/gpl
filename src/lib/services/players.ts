@@ -13,7 +13,7 @@ import type { CreatePlayerInput, UpdatePlayerInput } from "@/lib/validation/leag
 import { actorOf, allocateRef, auditIn, diffChanges, notFound } from "@/lib/services/shared";
 import type { Season } from "@/types/league";
 
-const PUBLIC_FIELDS = ["fullName", "village", "battingStyle", "bowlingStyle", "playingRole", "jerseyNumber", "biography", "previousExperience"] as const;
+const PUBLIC_FIELDS = ["fullName", "village", "battingStyle", "bowlingStyle", "playingRole", "jerseyNumber", "biography", "previousExperience", "profileImageUrl"] as const;
 const PRIVATE_FIELDS = ["dateOfBirth", "phoneNumber", "email", "address"] as const;
 
 function assertSeasonOpen(season: Season | null): Season {
@@ -22,22 +22,31 @@ function assertSeasonOpen(season: Season | null): Season {
   return season;
 }
 
+/** The two documents of a new player. Shared by manual creation (here) and registration approval (Phase 4) so they can never drift. */
+export function buildPlayerDocs(actorUid: string, input: CreatePlayerInput) {
+  return {
+    publicData: {
+      fullName: input.fullName, nameLower: input.fullName.toLowerCase(),
+      profileImageUrl: input.profileImageUrl,
+      village: input.village, battingStyle: input.battingStyle, bowlingStyle: input.bowlingStyle, playingRole: input.playingRole,
+      jerseyNumber: input.jerseyNumber, biography: input.biography, previousExperience: input.previousExperience,
+      status: "active",
+      createdAt: serverTimestamp(), createdBy: actorUid, updatedAt: serverTimestamp(), updatedBy: actorUid, schemaVersion: 1,
+    },
+    privateData: {
+      dateOfBirth: input.dateOfBirth, phoneNumber: input.phoneNumber, email: input.email, address: input.address, updatedAt: serverTimestamp(),
+    },
+  };
+}
+
 /** Splits the input so personal details only ever go to the private document. */
 export async function createPlayer(actor: AdminUser, input: CreatePlayerInput): Promise<{ id: string }> {
   const base = slugify(input.fullName, "player");
   return adminDb().runTransaction(async (tx) => {
     const ref = await allocateRef(tx, playersCol(), base, true); // names collide, so always suffix
-    tx.create(ref, {
-      fullName: input.fullName, nameLower: input.fullName.toLowerCase(),
-      profileImageUrl: null, profileImagePath: null,
-      village: input.village, battingStyle: input.battingStyle, bowlingStyle: input.bowlingStyle, playingRole: input.playingRole,
-      jerseyNumber: input.jerseyNumber, biography: input.biography, previousExperience: input.previousExperience,
-      status: "active",
-      createdAt: serverTimestamp(), createdBy: actor.uid, updatedAt: serverTimestamp(), updatedBy: actor.uid, schemaVersion: 1,
-    });
-    tx.create(playerPrivateRef(ref.id), {
-      dateOfBirth: input.dateOfBirth, phoneNumber: input.phoneNumber, email: input.email, address: input.address, updatedAt: serverTimestamp(),
-    });
+    const { publicData, privateData } = buildPlayerDocs(actor.uid, input);
+    tx.create(ref, publicData);
+    tx.create(playerPrivateRef(ref.id), privateData);
     auditIn(tx, { actor: actorOf(actor), action: "player.create", targetType: "player", targetId: ref.id, summary: `Created player ${input.fullName}` });
     return { id: ref.id };
   });

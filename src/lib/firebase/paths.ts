@@ -14,6 +14,16 @@ export const paths = {
   /** players/{pid}/private/profile: phone, email, address, date of birth. Server-only. */
   playerPrivate: (pid: string) => `players/${pid}/private`,
   /** Season participation. Document ids are `${seasonId}_${teamId}` / `${seasonId}_${playerId}`. */
+  /** Phase 4. All server-only. Ids are random (never guessable). */
+  registrations: "registrations",
+  registrationHistory: (id: string) => `registrations/${id}/history`,
+  registrationNotes: (id: string) => `registrations/${id}/notes`,
+  /** `{reference}` -> registration id. Doubles as the uniqueness guarantee for references. */
+  registrationRefs: "registrationRefs",
+  /** HMAC(season|phone|dob) -> registration id. One live application per person per season. */
+  registrationKeys: "registrationKeys",
+  /** Durable fixed-window rate-limit counters (enable a Firestore TTL policy on `expiresAt`). */
+  rateLimits: "rateLimits",
   seasonTeams: "seasonTeams",
   seasonPlayers: "seasonPlayers",
   /** Append-only squad movement log for one season participation. */

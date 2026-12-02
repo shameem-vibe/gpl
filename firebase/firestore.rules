@@ -73,6 +73,16 @@ service cloud.firestore {
     match /settings/public { allow read: if true; allow write: if false; }
     // settings/private and settings/currentSeason (server-side lock document) are unlisted -> denied
 
+    // ---- Phase 4: player registration. EVERYTHING here is server-only: no client may read or write it. ----
+    // `registrations` holds applicants' phone, address and date of birth, private photo paths and internal notes.
+    // The subcollections (history, notes), the reference/duplicate lookup documents and the rate-limit counters are covered too.
+    // Applicants never touch Firestore directly: they use /api/registration*, which runs on the Admin SDK.
+    match /registrations/{id}              { allow read, write: if false; }
+    match /registrations/{id}/{sub=**}     { allow read, write: if false; }
+    match /registrationRefs/{ref}          { allow read, write: if false; }
+    match /registrationKeys/{key}          { allow read, write: if false; }
+    match /rateLimits/{key}                { allow read, write: if false; }
+
     // ---- Audit: super admin read only. Written exclusively by the server (Admin SDK, server timestamps).
     // Clients, including super admins, can never create, edit or delete entries, so records cannot be forged.
     match /auditLogs/{id}  { allow read: if role() == 'superAdmin'; allow create, update, delete: if false; }

@@ -16,7 +16,7 @@ export default async function AdminSectionPage({ params }: { params: Promise<{ s
     <div className="mx-auto max-w-6xl">
       <h1 className="text-5xl">{item.label}</h1>
       <p className="mt-2 text-chalk-dim">{item.description}</p>
-      <EmptyState className="mt-8" icon={item.icon} title="Not built yet" description={`This module is planned for ${item.phase}. Nothing here is connected to Firebase yet.`} />
+      <EmptyState className="mt-8" icon={item.icon} title="Not built yet" description={`This module is planned for ${item.phase.startsWith("Phase") ? item.phase : "a later release"}. Nothing here is connected to Firebase yet.`} />
     </div>
   );
 }

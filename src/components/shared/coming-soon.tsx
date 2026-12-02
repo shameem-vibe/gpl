@@ -10,7 +10,7 @@ export function ComingSoon({
     <>
       <PageHeader title={title} description={description} />
       <div className="container py-12">
-        <EmptyState icon={icon} title="Not built yet" description={`This page is planned for ${phase}. No data is connected here yet.`} />
+        <EmptyState icon={icon} title="Not built yet" description={`This page is planned for ${phase.startsWith("Phase") ? phase : "a later release"}. No data is connected here yet.`} />
       </div>
     </>
   );

@@ -5,5 +5,5 @@ import { ComingSoon } from "@/components/shared/coming-soon";
 export const metadata: Metadata = { title: "Matches" };
 
 export default function Page() {
-  return <ComingSoon title="Matches" description="Fixtures, results and the points table." icon={CalendarDays} phase="Phase 4" />;
+  return <ComingSoon title="Matches" description="Fixtures, results and the points table." icon={CalendarDays} phase="Phase 5" />;
 }

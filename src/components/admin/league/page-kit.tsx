@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import type { ApplicationStatus } from "@/types/registration";
+import { STATUS_LABELS as STATUS_LABELS_APP } from "@/domain/registration-rules";
 import {
   PARTICIPATION_STATUS_LABELS, PLAYER_STATUS_LABELS, REGISTRATION_STATUS_LABELS, SEASON_STATUS_LABELS, SEASON_TEAM_STATUS_LABELS,
   TEAM_STATUS_LABELS, TOURNAMENT_STATUS_LABELS,
@@ -28,7 +30,7 @@ export function PageTitle({ title, description, actions, badges }: { title: stri
 
 export const LoadError = ({ preview }: { preview?: boolean }) => (
   <Alert variant={preview ? "info" : "error"}>
-    {preview ? "Not available in UI preview mode, because it needs the database." : "This could not be loaded. Check the Firebase Admin configuration and try again."}
+    {preview ? "Not available in UI preview mode, because it needs the database." : "This could not be loaded. Check the Firebase Admin configuration, and that the Firestore indexes are deployed (npx firebase-tools deploy --only firestore:indexes). The server log has the exact reason."}
   </Alert>
 );
 
@@ -68,4 +70,9 @@ export function DefList({ items }: { items: [string, React.ReactNode][] }) {
 
 export function FilterBar({ children }: { children: React.ReactNode }) {
   return <form role="search" className="mt-6 flex flex-wrap items-end gap-3">{children}</form>;
+}
+
+export function ApplicationStatusBadge({ status }: { status: ApplicationStatus }) {
+  const v = status === "approved" ? "win" : status === "rejected" ? "live" : status === "waitlisted" ? "neutral" : "gold";
+  return <Badge variant={v}>{STATUS_LABELS_APP[status]}</Badge>;
 }

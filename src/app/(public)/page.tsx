@@ -58,7 +58,7 @@ export default async function HomePage() {
             <h2 className="text-4xl md:text-5xl">Think you can play?</h2>
             <p className="mt-1 text-pitch-800">Register once. Selected players go into the GPL auction.</p>
           </div>
-          <Button asChild size="lg" className="bg-pitch-950 text-gold hover:bg-pitch-800"><Link href="/register">Register as a player</Link></Button>
+          <Button asChild size="lg" className="bg-pitch-950 text-gold hover:bg-pitch-800"><Link href="/register-player">Register as a player</Link></Button>
         </div>
       </section>
     </>

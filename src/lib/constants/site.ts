@@ -27,4 +27,5 @@ export const PUBLIC_NAV = [
 export const LEAGUE_LINKS = [
   { href: "/seasons", label: "Seasons" },
   { href: "/tournaments", label: "Tournaments" },
+  { href: "/track-application", label: "Track application" },
 ] as const;

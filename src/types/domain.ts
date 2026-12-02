@@ -116,7 +116,19 @@ export type AuditAction =
   | "squad.transfer"
   | "squad.captain_change"
   | "image.upload"
-  | "image.remove";
+  | "image.remove"
+  | "season.registration_toggle"
+  | "registration.submit"
+  | "registration.applicant_response"
+  | "registration.review"
+  | "registration.approve"
+  | "registration.reject"
+  | "registration.waitlist"
+  | "registration.request_info"
+  | "registration.reopen"
+  | "registration.note"
+  | "registration.player_created"
+  | "registration.player_linked";
 
 export interface AuditLogEntry {
   id: string;
@@ -124,7 +136,7 @@ export interface AuditLogEntry {
   actorEmail: string | null;
   actorRole: Role | null;
   action: AuditAction;
-  targetType: "user" | "session" | "season" | "tournament" | "team" | "player" | "seasonTeam" | "seasonPlayer" | "image";
+  targetType: "user" | "session" | "season" | "tournament" | "team" | "player" | "seasonTeam" | "seasonPlayer" | "image" | "registration";
   targetId: string;
   summary: string;
   /** Small before/after map. Must never contain secrets, tokens, links or passwords. */

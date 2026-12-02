@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
-import { ImageUploader } from "@/components/admin/league/image-uploader";
+import { RemoteImage } from "@/components/shared/remote-image";
 import { BackLink, DefList, LoadError, load, PageTitle, TournamentStatusBadge } from "@/components/admin/league/page-kit";
 import { TournamentFormDialog, TournamentStatusActions, TournamentTeamsForm } from "@/components/admin/league/tournament-controls";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +9,6 @@ import { can } from "@/domain/permissions";
 import { isSeasonStructureLocked } from "@/domain/season-rules";
 import { requirePagePermission } from "@/lib/auth/guard";
 import { TOURNAMENT_FORMAT_LABELS } from "@/lib/constants/league";
-import { isStorageConfigured } from "@/lib/firebase/admin";
 import { getSeason, listSeasons } from "@/lib/repositories/seasons";
 import { getTeamsByIds, listSeasonTeams } from "@/lib/repositories/teams";
 import { getTournament } from "@/lib/repositories/tournaments";
@@ -74,7 +73,7 @@ export default async function TournamentDetailPage({ params }: { params: Promise
         <Card>
           <CardHeader><CardTitle>Logo and status</CardTitle></CardHeader>
           <CardContent className="space-y-6">
-            <ImageUploader kind="tournament-logo" entityId={t.id} currentUrl={t.logoUrl} label="Tournament logo" maxEdge={512} enabled={canManage} storageReady={isStorageConfigured()} />
+            <div><p className="mb-1 text-sm text-chalk-mute">Logo (a link, change it with Edit tournament)</p><div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-md border border-chalk/15 bg-pitch-950"><RemoteImage src={t.logoUrl} alt="Tournament logo" width={96} height={96} className="h-full w-full object-cover" fallback={<span className="px-1 text-center text-xs text-chalk-mute">{t.logoUrl ? "Link not loading" : "None"}</span>} /></div></div>
             {canManage ? <TournamentStatusActions id={t.id} status={t.status} /> : null}
           </CardContent>
         </Card>

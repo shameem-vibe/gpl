@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, firstIssue, useMutation } from "@/components/admin/league/form-kit";
+import { ImageUrlInput } from "@/components/shared/image-url-field";
 import { apiRequest } from "@/lib/client/api";
 import { canTransition, type SeasonAction } from "@/domain/season-rules";
 import { createSeasonSchema, updateSeasonSchema } from "@/lib/validation/league";
@@ -21,6 +22,7 @@ export function SeasonFormDialog({ season }: { season?: Season }) {
     name: season?.name ?? "", year: String(season?.year ?? new Date().getFullYear()), description: season?.description ?? "",
     startDate: season?.startDate ?? "", endDate: season?.endDate ?? "",
     registrationStartDate: season?.registrationStartDate ?? "", registrationEndDate: season?.registrationEndDate ?? "",
+    logoUrl: season?.logoUrl ?? "", bannerUrl: season?.bannerUrl ?? "",
   };
   const [v, setV] = useState(initial);
   const set = (k: keyof typeof initial) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV((x) => ({ ...x, [k]: e.target.value }));
@@ -54,6 +56,8 @@ export function SeasonFormDialog({ season }: { season?: Season }) {
             <Field id="s-year" label="Year"><Input id="s-year" type="number" value={v.year} onChange={set("year")} disabled={pending} required /></Field>
           </div>
           <Field id="s-desc" label="Description"><Textarea id="s-desc" value={v.description} onChange={set("description")} disabled={pending} /></Field>
+          <Field id="s-logo" label="Logo link (optional)" hint="A direct https link to a picture hosted elsewhere."><ImageUrlInput id="s-logo" label="season logo" value={v.logoUrl} onChange={(x) => setV((y) => ({ ...y, logoUrl: x }))} disabled={pending} /></Field>
+          <Field id="s-banner" label="Banner link (optional)"><ImageUrlInput id="s-banner" label="season banner" wide value={v.bannerUrl} onChange={(x) => setV((y) => ({ ...y, bannerUrl: x }))} disabled={pending} /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="s-start" label="Season starts"><Input id="s-start" type="date" value={v.startDate} onChange={set("startDate")} disabled={pending} required /></Field>
             <Field id="s-end" label="Season ends"><Input id="s-end" type="date" value={v.endDate} onChange={set("endDate")} disabled={pending} required /></Field>

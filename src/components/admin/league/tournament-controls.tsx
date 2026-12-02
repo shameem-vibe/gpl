@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, firstIssue, numOrNull, useMutation } from "@/components/admin/league/form-kit";
+import { ImageUrlInput } from "@/components/shared/image-url-field";
 import { apiRequest } from "@/lib/client/api";
 import { TOURNAMENT_FORMAT_LABELS, TOURNAMENT_STATUS_LABELS } from "@/lib/constants/league";
 import { TOURNAMENT_TRANSITIONS } from "@/domain/tournament-rules";
@@ -24,7 +25,7 @@ export function TournamentFormDialog({ tournament, seasons }: { tournament?: Tou
   const { pending, error, setError, run, router } = useMutation();
   const fc = tournament?.formatConfig;
   const initial = {
-    seasonId: tournament?.seasonId ?? seasons[0]?.id ?? "", name: tournament?.name ?? "", description: tournament?.description ?? "",
+    seasonId: tournament?.seasonId ?? seasons[0]?.id ?? "", name: tournament?.name ?? "", description: tournament?.description ?? "", logoUrl: tournament?.logoUrl ?? "",
     format: (tournament?.format ?? "round_robin") as TournamentFormat,
     groups: fc?.groups ? String(fc.groups) : "", advancePerGroup: fc?.advancePerGroup ? String(fc.advancePerGroup) : "",
     thirdPlacePlayoff: fc?.thirdPlacePlayoff ? "yes" : "no", legs: String(fc?.legs ?? 1), customNotes: fc?.customNotes ?? "",
@@ -37,7 +38,7 @@ export function TournamentFormDialog({ tournament, seasons }: { tournament?: Tou
   const [v, setV] = useState(initial);
   const set = (k: keyof typeof initial) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setV((x) => ({ ...x, [k]: e.target.value }));
   const build = (x: typeof initial) => ({
-    seasonId: x.seasonId, name: x.name, description: x.description, format: x.format,
+    seasonId: x.seasonId, name: x.name, description: x.description, logoUrl: x.logoUrl, format: x.format,
     formatConfig: { groups: numOrNull(x.groups), advancePerGroup: numOrNull(x.advancePerGroup), thirdPlacePlayoff: x.thirdPlacePlayoff === "yes", legs: x.legs === "2" ? 2 : 1, customNotes: x.customNotes },
     numberOfTeams: Number(x.numberOfTeams), oversPerInnings: Number(x.oversPerInnings), playersPerSide: Number(x.playersPerSide), maxOversPerBowler: numOrNull(x.maxOversPerBowler),
     pointsForWin: Number(x.pointsForWin), pointsForTie: Number(x.pointsForTie), pointsForNoResult: Number(x.pointsForNoResult), pointsForLoss: Number(x.pointsForLoss),
@@ -78,6 +79,7 @@ export function TournamentFormDialog({ tournament, seasons }: { tournament?: Tou
             </Field>
             <Field id="tn-name" label="Tournament name"><Input id="tn-name" value={v.name} onChange={set("name")} disabled={pending} required /></Field>
           </div>
+          <Field id="tn-logo" label="Logo link (optional)" hint="A direct https link to a picture hosted elsewhere."><ImageUrlInput id="tn-logo" label="tournament logo" value={v.logoUrl} onChange={(x) => setV((y) => ({ ...y, logoUrl: x }))} disabled={pending} /></Field>
           <Field id="tn-desc" label="Description"><Textarea id="tn-desc" value={v.description} onChange={set("description")} disabled={pending} /></Field>
 
           <fieldset className="space-y-4 rounded-md border border-chalk/10 p-4">

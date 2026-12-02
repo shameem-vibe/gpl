@@ -20,6 +20,8 @@ export interface Season {
   endDate: string;
   registrationStartDate: string;
   registrationEndDate: string;
+  /** Phase 4: public registration must be switched on per season, in addition to the date window. */
+  registrationEnabled: boolean;
   status: SeasonStatus;
   isCurrent: boolean;
   createdAt: string | null;
@@ -123,8 +125,8 @@ export type PlayingRole = (typeof PLAYING_ROLES)[number];
 export const BATTING_STYLES = ["right_hand", "left_hand"] as const;
 export type BattingStyle = (typeof BATTING_STYLES)[number];
 export const BOWLING_STYLES = [
-  "none", "right_arm_fast", "right_arm_medium", "right_arm_offbreak", "right_arm_legbreak",
-  "left_arm_fast", "left_arm_medium", "left_arm_orthodox", "left_arm_unorthodox",
+  "none", "right_arm_fast", "right_arm_medium", "right_arm_spin", "right_arm_offbreak", "right_arm_legbreak",
+  "left_arm_fast", "left_arm_medium", "left_arm_spin", "left_arm_orthodox", "left_arm_unorthodox",
 ] as const;
 export type BowlingStyle = (typeof BOWLING_STYLES)[number];
 export const PLAYER_STATUSES = ["active", "inactive", "retired"] as const;

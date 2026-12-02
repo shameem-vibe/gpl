@@ -15,7 +15,7 @@ import type { AuditAction } from "@/types/domain";
 
 /** Singleton pointer doc. Every "set current" transaction reads and writes it, which serialises concurrent changes. */
 const currentPointer = () => adminDb().collection(paths.settings).doc("currentSeason");
-const EDITABLE = ["name", "year", "description", "startDate", "endDate", "registrationStartDate", "registrationEndDate"] as const;
+const EDITABLE = ["name", "year", "description", "startDate", "endDate", "registrationStartDate", "registrationEndDate", "logoUrl", "bannerUrl"] as const;
 
 export async function createSeason(actor: AdminUser, input: CreateSeasonInput): Promise<{ id: string }> {
   const base = slugify(input.name, "season");
@@ -23,8 +23,7 @@ export async function createSeason(actor: AdminUser, input: CreateSeasonInput): 
     const ref = await allocateRef(tx, seasonsCol(), base);
     tx.create(ref, {
       ...input,
-      logoUrl: null, logoPath: null, bannerUrl: null, bannerPath: null,
-      status: "upcoming", isCurrent: false,
+      status: "upcoming", isCurrent: false, registrationEnabled: false,
       createdAt: serverTimestamp(), createdBy: actor.uid, updatedAt: serverTimestamp(), updatedBy: actor.uid,
       schemaVersion: 1,
     });
@@ -88,6 +87,25 @@ export async function setCurrentSeason(actor: AdminUser, id: string): Promise<vo
       actor: actorOf(actor), action: "season.set_current", targetType: "season", targetId: id,
       summary: `Set ${cur.name} as the current season`,
       changes: { currentSeason: { from: others.map((o) => o.id).join(", ") || null, to: id } },
+    });
+  });
+}
+
+/**
+ * Public registration is closed until an administrator switches it on here (and the dates allow it).
+ * Only for seasons that are not completed or archived.
+ */
+export async function setRegistrationEnabled(actor: AdminUser, id: string, enabled: boolean): Promise<void> {
+  await adminDb().runTransaction(async (tx) => {
+    const cur = toSeason(await tx.get(seasonRef(id)));
+    if (!cur) throw notFound("Season");
+    if (cur.status === "completed" || cur.status === "archived") throw new HttpError(409, SEASON_VIOLATION_MESSAGES.locked);
+    if (cur.registrationEnabled === enabled) throw new HttpError(400, "Nothing changed.");
+    tx.update(seasonRef(id), { registrationEnabled: enabled, updatedAt: serverTimestamp(), updatedBy: actor.uid });
+    auditIn(tx, {
+      actor: actorOf(actor), action: "season.registration_toggle", targetType: "season", targetId: id,
+      summary: `${enabled ? "Opened" : "Closed"} player registration for ${cur.name}`,
+      changes: { registrationEnabled: { from: String(cur.registrationEnabled), to: String(enabled) } },
     });
   });
 }

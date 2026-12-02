@@ -10,19 +10,16 @@ const m = vi.hoisted(() => {
       createTournament: fn(), updateTournament: fn(), setTournamentTeams: fn(),
       createTeam: fn(), updateTeam: fn(), registerTeamInSeason: fn(), updateSeasonTeamOwner: fn(), withdrawTeamFromSeason: fn(), setCaptains: fn(),
       createPlayer: fn(), updatePlayer: fn(), enrollPlayerInSeason: fn(), updateSeasonPlayer: fn(), applySquadChange: fn(),
-      attachImage: fn(), removeImage: fn(), firebaseImageStore: vi.fn(() => ({})),
     },
   };
 });
 vi.mock("@/lib/auth/session", () => ({ getCurrentAdmin: () => m.getCurrentAdmin(), SESSION_COOKIE: "gpl_session" }));
 vi.mock("next/cache", () => ({ revalidateTag: m.revalidateTag }));
-vi.mock("@/lib/firebase/admin", () => ({ isStorageConfigured: () => true, storageBucketName: () => "b" }));
 vi.mock("@/lib/services/seasons", () => m.svc);
 vi.mock("@/lib/services/tournaments", () => m.svc);
 vi.mock("@/lib/services/teams", () => m.svc);
 vi.mock("@/lib/services/players", () => m.svc);
 vi.mock("@/lib/services/squads", () => m.svc);
-vi.mock("@/lib/services/uploads", () => m.svc);
 
 import * as seasons from "@/app/api/admin/seasons/route";
 import * as season from "@/app/api/admin/seasons/[id]/route";
@@ -41,7 +38,6 @@ import * as teams from "@/app/api/admin/teams/route";
 import * as team from "@/app/api/admin/teams/[id]/route";
 import * as players from "@/app/api/admin/players/route";
 import * as player from "@/app/api/admin/players/[id]/route";
-import * as uploads from "@/app/api/admin/uploads/route";
 import { __resetRateLimit } from "@/lib/security/rate-limit";
 import { playerInput, seasonInput, teamInput } from "../helpers/league-env";
 
@@ -127,42 +123,5 @@ describe("path ids", () => {
     expect((await seasonTeam.PATCH(mk("PATCH", { status: "withdrawn" }), params2)).status).toBe(200);
     expect(m.svc.withdrawTeamFromSeason).toHaveBeenCalledOnce();
     expect((await seasonTeam.PATCH(mk("PATCH", { status: "withdrawn", ownerName: "x" }), params2)).status).toBe(400);
-  });
-});
-
-describe("POST /api/admin/uploads", () => {
-  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-  const form = (kind: string, entityId = "team-1", file: Blob | string | null = new Blob([png], { type: "image/png" })) => {
-    const f = new FormData();
-    f.set("kind", kind); f.set("entityId", entityId);
-    if (file !== null) f.set("file", file as Blob);
-    return new Request(`https://${HOST}/api/admin/uploads`, { method: "POST", headers: { host: HOST, origin: `https://${HOST}` }, body: f });
-  };
-  it("checks the permission that belongs to the upload kind", async () => {
-    as("editor");
-    for (const kind of ["season-logo", "season-banner", "tournament-logo", "team-logo", "player-photo"]) expect((await uploads.POST(form(kind))).status).toBe(403);
-    as("auctionManager");
-    expect((await uploads.POST(form("player-photo"))).status).toBe(403);
-    expect(m.svc.attachImage).not.toHaveBeenCalled();
-    as("admin");
-    expect((await uploads.POST(form("team-logo"))).status).toBe(201);
-    expect(m.svc.attachImage).toHaveBeenCalledOnce();
-  });
-  it("401 anonymous, 403 cross-origin, 400 for unknown kind or a missing/non-file field", async () => {
-    as(null);
-    expect((await uploads.POST(form("team-logo"))).status).toBe(401);
-    as("admin");
-    const cross = form("team-logo");
-    expect((await uploads.POST(new Request(cross, { headers: { host: HOST, origin: "https://evil.com" } }))).status).toBe(403);
-    expect((await uploads.POST(form("avatar"))).status).toBe(400);
-    expect((await uploads.POST(form("team-logo", "team-1", null))).status).toBe(400);
-    expect((await uploads.POST(form("team-logo", "team-1", "just a string"))).status).toBe(400);
-  });
-  it("DELETE is permission-checked per kind too", async () => {
-    const del = (kind: string) => new Request(`https://${HOST}/x`, { method: "DELETE", headers: { "content-type": "application/json", host: HOST, origin: `https://${HOST}` }, body: JSON.stringify({ kind, entityId: "team-1" }) });
-    as("scorer");
-    expect((await uploads.DELETE(del("team-logo"))).status).toBe(403);
-    as("admin");
-    expect((await uploads.DELETE(del("team-logo"))).status).toBe(200);
   });
 });

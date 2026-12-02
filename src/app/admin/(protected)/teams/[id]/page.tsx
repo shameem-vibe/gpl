@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
-import { ImageUploader } from "@/components/admin/league/image-uploader";
+import { RemoteImage } from "@/components/shared/remote-image";
 import { BackLink, DefList, LoadError, load, PageTitle, SeasonStatusBadge, TeamStatusBadge } from "@/components/admin/league/page-kit";
 import { RegisterTeamForm, TeamFormDialog } from "@/components/admin/league/team-controls";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +9,6 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { can } from "@/domain/permissions";
 import { isSeasonStructureLocked } from "@/domain/season-rules";
 import { requirePagePermission } from "@/lib/auth/guard";
-import { isStorageConfigured } from "@/lib/firebase/admin";
 import { getPlayersByIds } from "@/lib/repositories/players";
 import { listSeasons } from "@/lib/repositories/seasons";
 import { getTeam, listTeamSeasons } from "@/lib/repositories/teams";
@@ -58,7 +57,7 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
         </Card>
         <Card>
           <CardHeader><CardTitle>Logo</CardTitle></CardHeader>
-          <CardContent><ImageUploader kind="team-logo" entityId={team.id} currentUrl={team.logoUrl} label="Team logo" maxEdge={512} enabled={canManage} storageReady={isStorageConfigured()} /></CardContent>
+          <CardContent><div><div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-md border border-chalk/15 bg-pitch-950"><RemoteImage src={team.logoUrl} alt="Team logo" width={96} height={96} className="h-full w-full object-cover" fallback={<span className="px-1 text-center text-xs text-chalk-mute">{team.logoUrl ? "Link not loading" : "None"}</span>} /></div><p className="mt-2 text-xs text-chalk-mute">A link to a picture hosted elsewhere. Change it with Edit team.</p></div></CardContent>
         </Card>
       </div>
 

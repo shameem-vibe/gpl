@@ -73,7 +73,7 @@ describe("public league data", () => {
   });
   it("hides draft tournaments but shows others with their participating teams", async () => {
     const { s, t } = await world();
-    const base = { seasonId: s, name: "Cup", description: "", format: "round_robin" as const, formatConfig: {}, numberOfTeams: 4, oversPerInnings: 10, playersPerSide: 11, maxOversPerBowler: null, pointsForWin: 2, pointsForTie: 1, pointsForNoResult: 1, pointsForLoss: 0, rules: "", venues: [] };
+    const base = { seasonId: s, name: "Cup", description: "", format: "round_robin" as const, formatConfig: {}, numberOfTeams: 4, oversPerInnings: 10, playersPerSide: 11, maxOversPerBowler: null, pointsForWin: 2, pointsForTie: 1, pointsForNoResult: 1, pointsForLoss: 0, rules: "", venues: [], logoUrl: null as string | null };
     const { id } = await createTournament(actor, base);
     expect(await getPublicTournament(id)).toBeNull();
     expect(await getPublicTournaments(s)).toHaveLength(0);
@@ -107,4 +107,12 @@ describe("public league data", () => {
     expect((await getCurrentPublicSeason())).toBeNull();
     expect((await getPublicSeasonTeams(s))).toHaveLength(1);
   });
+  it("passes image links through to the public pages (and nothing else about storage)", async () => {
+    const { id: s0 } = await createSeason(actor, { ...seasonInput, name: "Linked", logoUrl: "https://example.com/l.png", bannerUrl: null });
+    const pub = (await (await import("@/lib/repositories/public-league")).getPublicSeason(s0))!;
+    expect(pub).toMatchObject({ logoUrl: "https://example.com/l.png", bannerUrl: null });
+    const { id: p } = await createPlayer(actor, { ...playerInput, profileImageUrl: "https://i.imgur.com/p.jpg" });
+    expect((await getPublicPlayer(p))!.player.profileImageUrl).toBe("https://i.imgur.com/p.jpg");
+  });
 });
+

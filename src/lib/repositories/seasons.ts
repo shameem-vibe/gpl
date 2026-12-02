@@ -22,6 +22,7 @@ export function toSeason(d: DocumentSnapshot<DocumentData>): Season | null {
     endDate: str(x.endDate),
     registrationStartDate: str(x.registrationStartDate),
     registrationEndDate: str(x.registrationEndDate),
+    registrationEnabled: x.registrationEnabled === true, // missing (seasons made before Phase 4) means closed: fail safe
     status: oneOf(SEASON_STATUSES, x.status, "upcoming"),
     isCurrent: x.isCurrent === true,
     createdAt: iso(x.createdAt),

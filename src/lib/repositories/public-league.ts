@@ -25,7 +25,7 @@ const cached = <A extends unknown[], R>(name: string, fn: (...a: A) => Promise<R
 /** Explicit whitelists: a field added to the admin types later is NOT public until it is added here. */
 export const toPublicSeason = (s: Season): PublicSeason => ({
   id: s.id, name: s.name, year: s.year, description: s.description, logoUrl: s.logoUrl, bannerUrl: s.bannerUrl, startDate: s.startDate, endDate: s.endDate,
-  registrationStartDate: s.registrationStartDate, registrationEndDate: s.registrationEndDate, status: s.status, isCurrent: s.isCurrent,
+  registrationStartDate: s.registrationStartDate, registrationEndDate: s.registrationEndDate, registrationEnabled: s.registrationEnabled, status: s.status, isCurrent: s.isCurrent,
 });
 export const toPublicTeam = (t: Team): PublicTeam => ({
   id: t.id, name: t.name, shortName: t.shortName, logoUrl: t.logoUrl, primaryColor: t.primaryColor, secondaryColor: t.secondaryColor,

@@ -28,7 +28,7 @@ export function Hero({ data }: { data: HomeData }) {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button asChild size="lg"><Link href="/live"><PlayCircle className="h-5 w-5" aria-hidden />Watch live</Link></Button>
-            <Button asChild size="lg" variant="outline"><Link href="/register"><UserPlus className="h-5 w-5" aria-hidden />Register as a player</Link></Button>
+            <Button asChild size="lg" variant="outline"><Link href="/register-player"><UserPlus className="h-5 w-5" aria-hidden />Register as a player</Link></Button>
             <Button asChild size="lg" variant="ghost"><Link href="/matches"><CalendarDays className="h-5 w-5" aria-hidden />Fixtures</Link></Button>
           </div>
         </div>

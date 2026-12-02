@@ -19,9 +19,9 @@ export const PLAYING_ROLE_LABELS: Record<PlayingRole, string> = {
 };
 export const BATTING_STYLE_LABELS: Record<BattingStyle, string> = { right_hand: "Right-hand bat", left_hand: "Left-hand bat" };
 export const BOWLING_STYLE_LABELS: Record<BowlingStyle, string> = {
-  none: "Does not bowl", right_arm_fast: "Right-arm fast", right_arm_medium: "Right-arm medium",
+  none: "Not applicable", right_arm_fast: "Right-arm fast", right_arm_medium: "Right-arm medium", right_arm_spin: "Right-arm spin",
   right_arm_offbreak: "Right-arm off-break", right_arm_legbreak: "Right-arm leg-break",
-  left_arm_fast: "Left-arm fast", left_arm_medium: "Left-arm medium",
+  left_arm_fast: "Left-arm fast", left_arm_medium: "Left-arm medium", left_arm_spin: "Left-arm spin",
   left_arm_orthodox: "Left-arm orthodox", left_arm_unorthodox: "Left-arm unorthodox",
 };
 export const PLAYER_STATUS_LABELS: Record<PlayerStatus, string> = { active: "Active", inactive: "Inactive", retired: "Retired" };

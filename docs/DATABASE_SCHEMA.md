@@ -5,7 +5,7 @@ Dates are Firestore Timestamps in the database and ISO strings at the app bounda
 | Path | Key fields | Public read |
 |---|---|---|
 | `users/{uid}` | email, displayName, role, active, createdAt, createdBy, updatedAt, updatedBy, lastLoginAt. Staff only; the doc id equals the Firebase Auth uid. | own doc only (writes: server only) |
-| `seasons/{sid}` | see **League model** below | yes |
+| `seasons/{sid}` | see **League model** below (Phase 4 adds `registrationEnabled`) | yes |
 | `seasons/{sid}/matches/{mid}` | stage, venue, startsAt, teamAId, teamBId, status, tossWinnerId, `liveState{innings,runs,wickets,legalBalls,strikerId,bowlerId,target}`, result | yes |
 | `.../matches/{mid}/balls/{ballId}` | innings, seq, over, ball, batterId, bowlerId, runsOffBat, extras{type,runs}, wicket{type,playerOutId}, commentary, idempotencyKey. Append-only. | yes |
 | `.../matches/{mid}/private/state` | scorer working state | no |
@@ -19,6 +19,7 @@ Dates are Firestore Timestamps in the database and ISO strings at the app bounda
 | `players/{pid}/private/profile` | phoneNumber, email, address, dateOfBirth | no (server only) |
 | `tournaments/{tid}` | see below | not drafts |
 | `seasonTeams/{sid_tid}` | season participation of a team | yes |
+| `registrations/{rid}` (+ `history/{id}`, `notes/{id}`), `registrationRefs/{reference}`, `registrationKeys/{hash}`, `rateLimits/{hash}` | Phase 4, see **Player registration** below | no (server only) |
 | `seasonPlayers/{sid_pid}` (+ `history/{id}`) | season participation of a player, squad movement log | no (server only) |
 | `settings/currentSeason` | `{seasonId}` lock document for set-current transactions | no |
 | `news`, `videos`, `pages` | title, body/youtubeId, status draft/published, publishedAt | published only |
@@ -37,7 +38,7 @@ Add a `schemaVersion` field to documents whose shape changes; migrate with a one
 Firebase Auth holds credentials (hashed by Firebase; no password is ever stored by this app). The role is a signed **custom claim** `{ role }` on the Auth user, mirrored in `users/{uid}.role`. Login succeeds only when the claim and the Firestore record agree and `active` is true. The `disabled` flag on the Auth user mirrors `active == false`.
 
 ## Audit actions
-`season.create/update/activate/complete/archive/set_current`, `tournament.create/update/status_change/teams_update`, `team.create/update/status_change/season_register/season_update/season_withdraw`, `player.create/update/status_change/season_enroll/season_update`, `squad.add/remove/transfer/captain_change`, `image.upload/remove` (Phase 3). Phase 2: `auth.login`, `auth.login_denied`, `auth.logout`, `user.create`, `user.update`, `user.role_change`, `user.deactivate`, `user.reactivate`, `user.reset_link_issued`. `changes` never contains passwords, tokens or links.
+`season.create/update/activate/complete/archive/set_current/registration_toggle`, `registration.submit/applicant_response/review/approve/reject/waitlist/request_info/reopen/note/player_created/player_linked` (Phase 4), `tournament.create/update/status_change/teams_update`, `team.create/update/status_change/season_register/season_update/season_withdraw`, `player.create/update/status_change/season_enroll/season_update`, `squad.add/remove/transfer/captain_change`, `image.upload/remove` (Phase 3). Phase 2: `auth.login`, `auth.login_denied`, `auth.logout`, `user.create`, `user.update`, `user.role_change`, `user.deactivate`, `user.reactivate`, `user.reset_link_issued`. `changes` never contains passwords, tokens or links.
 
 ## Migration note
 Phase 1 documented the audit timestamp as `at`; Phase 2 uses `createdAt`. No audit data existed before Phase 2, so no migration is needed.
@@ -50,28 +51,28 @@ Conventions:
 - The Firestore document id is the spec's `seasonId` / `tournamentId` / `teamId` / `playerId`. It is a URL slug (e.g. `gpl-season-1`, `red-hawks`; players get a random suffix because names collide) and is immutable. Field names drop the redundant entity prefix (`name`, not `seasonName`; `year`, not `seasonYear`).
 - Calendar dates (season dates, registration dates, date of birth) are `YYYY-MM-DD` strings in Bangladesh time. They sort correctly as text and have no timezone ambiguity. `createdAt`/`updatedAt` are server Timestamps.
 - Nothing in this model is ever deleted by the application. Teams and players are deactivated, seasons are archived, teams withdraw, players withdraw.
-- Every document carries `schemaVersion: 1`, `createdBy`/`updatedBy` (admin uid, no email) and server timestamps. `*Path` fields (`logoPath`, `bannerPath`, `profileImagePath`) hold the Storage object path so replaced images can be deleted; they are never returned to the public site.
+- Every document carries `schemaVersion: 1`, `createdBy`/`updatedBy` (admin uid, no email) and server timestamps. **Images are plain optional links** (`logoUrl`, `bannerUrl`, `profileImageUrl`, `photoUrl`): `null` when absent, otherwise an https URL validated by `src/lib/validation/image-url.ts`. There is no Storage and there are no `*Path` fields. (Phase 3 briefly stored `logoPath`/`bannerPath`/`profileImagePath` for uploads; nothing writes them and the mappers ignore them, so documents that still carry them are harmless.)
 
 ### `seasons/{sid}`
-`name`, `year`, `description`, `logoUrl`, `logoPath`, `bannerUrl`, `bannerPath`, `startDate`, `endDate`, `registrationStartDate`, `registrationEndDate`, `status` (`upcoming` | `active` | `completed` | `archived`), `isCurrent`, `createdAt`, `updatedAt`, `createdBy`, `updatedBy`.
+`name`, `year`, `description`, `logoUrl`, `bannerUrl`, `startDate`, `endDate`, `registrationStartDate`, `registrationEndDate`, `registrationEnabled`, `status` (`upcoming` | `active` | `completed` | `archived`), `isCurrent`, `createdAt`, `updatedAt`, `createdBy`, `updatedBy`.
 - Lifecycle is forward-only: upcoming -> active -> completed -> archived.
 - Exactly one `isCurrent: true`. Setting a new current season clears the old flag in the same transaction. `settings/currentSeason` is read and written by that transaction so two simultaneous requests conflict even when no season is current yet. An archived season cannot be current; archiving the current season releases the flag.
 - Completed and archived seasons are locked: no team registration, squad, captain, player-participation or tournament changes. Descriptive details (name, description, images, dates) stay editable until archived.
 
 ### `tournaments/{tid}`
-`seasonId`, `name`, `description`, `logoUrl`, `logoPath`, `format` (`round_robin` | `knockout` | `group_knockout` | `custom`), `formatConfig{groups, advancePerGroup, thirdPlacePlayoff, legs, customNotes}` (only the settings relevant to the format are kept), `numberOfTeams` (2 to 32), `oversPerInnings`, `playersPerSide`, `maxOversPerBowler`, `pointsForWin/Tie/NoResult/Loss`, `rules`, `venues[{name,address}]`, `participatingTeamIds[]`, `status` (`draft` | `upcoming` | `ongoing` | `completed` | `cancelled`), timestamps.
+`seasonId`, `name`, `description`, `logoUrl`, `format` (`round_robin` | `knockout` | `group_knockout` | `custom`), `formatConfig{groups, advancePerGroup, thirdPlacePlayoff, legs, customNotes}` (only the settings relevant to the format are kept), `numberOfTeams` (2 to 32), `oversPerInnings`, `playersPerSide`, `maxOversPerBowler`, `pointsForWin/Tie/NoResult/Loss`, `rules`, `venues[{name,address}]`, `participatingTeamIds[]`, `status` (`draft` | `upcoming` | `ongoing` | `completed` | `cancelled`), timestamps.
 - `participatingTeamIds` must all be `registered` `seasonTeams` of the tournament's season (checked in a transaction).
 - A tournament leaves `draft` only with 2 to `numberOfTeams` teams. It can change season only while a draft with no teams. Completed or cancelled tournaments are read-only.
 
 ### `teams/{tid}` (permanent identity)
-`name`, `shortName`, `logoUrl`, `logoPath`, `primaryColor`, `secondaryColor`, `description`, `ownerName` (default owner), `status` (`active` | `inactive`), timestamps.
+`name`, `shortName`, `logoUrl`, `primaryColor`, `secondaryColor`, `description`, `ownerName` (default owner), `status` (`active` | `inactive`), timestamps.
 Captain and vice-captain are deliberately NOT stored here: they differ per season (the spec lists them on the team, but that would make historical captains unrecoverable). They live on `seasonTeams`.
 
 ### `seasonTeams/{sid}_{tid}`
 `seasonId`, `teamId`, `ownerName` (that season's owner), `captainPlayerId`, `viceCaptainPlayerId`, `squadSize` (maintained inside the squad transaction), `status` (`registered` | `withdrawn`), timestamps. Withdrawal needs an empty squad and no tournament membership; the record is kept.
 
 ### `players/{pid}` (public-safe profile)
-`fullName`, `nameLower` (search/sort key), `profileImageUrl`, `profileImagePath`, `village`, `battingStyle`, `bowlingStyle`, `playingRole` (`batsman` | `bowler` | `all_rounder` | `wicketkeeper`), `jerseyNumber` (preferred), `biography`, `previousExperience`, `status` (`active` | `inactive` | `retired`), timestamps.
+`fullName`, `nameLower` (search/sort key), `profileImageUrl`, `village`, `battingStyle`, `bowlingStyle`, `playingRole` (`batsman` | `bowler` | `all_rounder` | `wicketkeeper`), `jerseyNumber` (preferred), `biography`, `previousExperience`, `status` (`active` | `inactive` | `retired`), timestamps.
 Visibility: active and retired are public (retired keep a history page), inactive is staff-only.
 
 ### `players/{pid}/private/profile`
@@ -101,3 +102,47 @@ One transaction reads the season, the season player, both season teams, the targ
 - Phase 1 sketched `seasons.status = draft|registration|auction|live|completed` and `seasons/{sid}/squads/{teamId}`. Neither was ever written (Phase 1 and 2 only wrote `users` and `auditLogs`), so no data migration is needed. The unused `squads` rule was removed from `firestore.rules`.
 - Phase 1 `players.role` values ("Batter"...) are replaced by `playingRole`. Same reason: no data existed.
 - Auction (Phase 6) will read `seasonPlayers.auctionStatus` and write `teamId` through the same squad rules.
+
+## Player registration (Phase 4)
+
+Everything below is **server-only** (no Firestore rule matches, so clients can neither read nor write). Applicants use `/api/registration*`; reviewers use `/api/admin/registrations/*`; both run on the Admin SDK.
+
+### Schema decisions
+- **One collection, no duplicated player data.** Applications live in top-level `registrations` (not under the season) so statistics and filters can span seasons with a `seasonId` field. A permanent player is created only on approval, from the existing Phase 3 schema (`buildPlayerDocs`), and the application keeps just `playerId`. The application's personal fields are the applicant's submission; they are not kept in sync with the player afterwards (corrections go through the Phase 3 player editor).
+- **Document ids are random** (128-bit hex), not the reference and not sequential, so ids cannot be guessed. The human-facing reference is a separate field.
+- **The spec's `phoneNumber` and `normalizedPhoneNumber` are one field.** The schema normalises to `01XXXXXXXXX` before storing, exactly like Phase 3 players, so a second normalised copy would be redundant.
+- **Internal notes and status history are subcollections**, not fields: append-only, written with server timestamps (Firestore cannot put `serverTimestamp()` inside arrays), and never read by any applicant-facing code path. This is the protected-subcollection option the brief suggested; the whole collection is already server-only.
+- **`photoUrl` on the application is an optional link, not a file.** It is the applicant's own text, validated like every image link, and it is not fetched, copied or stored by GPL. On approval a NEW player gets it as `profileImageUrl`; an existing player's photo is never replaced.
+- **`rejectionReason` is shown to the applicant**; internal remarks go in notes. `publicMessage` is the latest text an administrator chose to show (rejection reason, information request, optional note on other actions).
+
+### `registrations/{rid}`
+`applicationReference`, `seasonId`, `status`, `playerId` (null until approved), `fullName`, `nameLower`, `dateOfBirth`, `phoneNumber`, `email`, `village`, `address`, `playingRole`, `battingStyle`, `bowlingStyle`, `previousExperience`, `previousTeam`, `preferredJerseyNumber`, `additionalInformation`, `photoUrl` (optional), `consentVersion`, `consentAcceptedAt`, `publicMessage`, `rejectionReason`, `responseCount`, `lastApplicantResponseAt`, `submittedAt`, `statusUpdatedAt`, `reviewedAt`, `reviewedBy`, `approvedAt`, `rejectedAt`, `createdAt`, `updatedAt`, `schemaVersion`.
+- `status`: `submitted` | `under_review` | `approved` | `rejected` | `waitlisted` | `additional_info_requested`.
+- `registrations/{rid}/history/{id}`: `type` (`submitted` | `status_change` | `applicant_response` | `player_created` | `player_linked`), `from`, `to`, `byUid`, `byEmail`, `publicMessage`, `detail` (the applicant's reply text, admin-only), `at`.
+- `registrations/{rid}/notes/{id}`: `text`, `byUid`, `byEmail`, `at`.
+
+### Helper documents (all server-only)
+| Path | Purpose |
+|---|---|
+| `registrationRefs/{reference}` -> `{registrationId, seasonId}` | Looks an application up by reference without a query, and guarantees a reference is never issued twice (`create` fails on collision, the transaction picks another). |
+| `registrationKeys/{hmac}` -> `{registrationId, seasonId}` | `HMAC(secret, seasonId|phone|dateOfBirth)`. One live application per person per season. Created at submission, deleted on rejection, re-claimed on re-open. Nothing about the person can be read from the key. |
+| `rateLimits/{hmac}` -> `{scope, count, expiresAt}` | Fixed-window counters per hashed IP and scope. Enable a Firestore TTL policy on `expiresAt`. |
+| `settings/registrationApproval` | Lock document read and written by every approval, so approvals run one at a time. |
+
+### Application reference
+`GPL-{seasonYear}-{8 characters}` from the alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no 0, O, 1, I). 32^8 = 2^40 possibilities from a CSPRNG. A reference alone is never enough to see anything: tracking also requires the applicant's mobile number.
+
+### Season change
+`seasons/{sid}.registrationEnabled` (boolean). Public registration needs ALL of: switch on, status `upcoming` or `active`, today inside `registrationStartDate..registrationEndDate`. A missing field (seasons created before Phase 4) counts as off. Changed by `seasons:manage` and audited as `season.registration_toggle`.
+
+### Bowling styles
+Phase 3's enum gained `right_arm_spin` and `left_arm_spin` (the options players recognise). Existing stored values stay valid; no migration.
+
+### Indexes (added in Phase 4)
+Composite on `registrations`: for each filter set in {`seasonId`}, {`status`}, {`seasonId`,`status`} and each order in {`submittedAt` desc, `submittedAt` asc, `nameLower` asc}: nine indexes. Reference lookup uses the refs document, phone search uses equality on `phoneNumber` (single-field), statistics use `count()` aggregations on equality filters (no composite). Field override: collection group `private`, field `phoneNumber`, scope COLLECTION_GROUP, used to find existing players with the same mobile number during approval.
+
+### Approval transaction (what is written, in one transaction)
+Reads: lock document, application, season, matching players (collection-group phone lookup + exact name lookup, then each candidate's public and private documents), the target season participation. Writes: (new player only) `players/{id}` and `players/{id}/private/profile`; `seasonPlayers/{sid}_{pid}` created (or an existing withdrawn/rejected one reactivated; an active approved one is left untouched); the application (`status: approved`, `playerId`, `approvedAt`, `reviewedBy`); the lock document; two history entries; two audit entries. Nothing writes a team, a squad or earlier seasons' records. The optional photograph is only a link, so nothing outside Firestore is read, copied or cleaned up: a new player receives the application's link as `profileImageUrl`, and an existing player's photo is left alone.
+
+### Migration notes
+No existing data needs migrating. Seasons created in Phase 3 have no `registrationEnabled` and therefore stay closed until opened. The old Phase 1 rule for `seasons/{sid}/registrations/{rid}` is still present (deny) but unused: applications live in the top-level collection.

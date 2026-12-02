@@ -19,7 +19,7 @@ import { applySquadChange } from "@/lib/services/squads";
 
 const tournamentInput = (seasonId: string, over = {}) => ({
   seasonId, name: "Main Cup", description: "", format: "round_robin" as const, formatConfig: {}, numberOfTeams: 4, oversPerInnings: 10,
-  playersPerSide: 11, maxOversPerBowler: null, pointsForWin: 2, pointsForTie: 1, pointsForNoResult: 1, pointsForLoss: 0, rules: "", venues: [], ...over,
+  playersPerSide: 11, maxOversPerBowler: null, pointsForWin: 2, pointsForTie: 1, pointsForNoResult: 1, pointsForLoss: 0, rules: "", venues: [], logoUrl: null as string | null, ...over,
 });
 
 async function bootSeason(name = "GPL Season 1") {
@@ -305,3 +305,57 @@ describe("squads", () => {
     expect(h.db.read(`seasonPlayers/${s2}_${p1}`)).toMatchObject({ teamId: t2 });
   });
 });
+
+describe("image links (no file uploads)", () => {
+  it("season, team, tournament and player store optional image links and never a storage path", async () => {
+    const { id: s } = await createSeason(actor, { ...seasonInput, logoUrl: "https://example.com/logo.png", bannerUrl: "https://example.com/banner.jpg" });
+    expect(h.db.read(`seasons/${s}`)).toMatchObject({ logoUrl: "https://example.com/logo.png", bannerUrl: "https://example.com/banner.jpg" });
+    const { id: t } = await createTeam(actor, { ...teamInput, logoUrl: "https://example.com/team.png" });
+    expect(h.db.read(`teams/${t}`)).toMatchObject({ logoUrl: "https://example.com/team.png" });
+    const { id: tn } = await createTournament(actor, tournamentInput(s, { logoUrl: "https://example.com/cup.png" }));
+    expect(h.db.read(`tournaments/${tn}`)).toMatchObject({ logoUrl: "https://example.com/cup.png" });
+    const { id: p } = await createPlayer(actor, { ...playerInput, profileImageUrl: "https://example.com/p.jpg" });
+    expect(h.db.read(`players/${p}`)).toMatchObject({ profileImageUrl: "https://example.com/p.jpg" });
+    expect(JSON.stringify([h.db.read(`seasons/${s}`), h.db.read(`teams/${t}`), h.db.read(`tournaments/${tn}`), h.db.read(`players/${p}`)])).not.toMatch(/Path"/);
+  });
+  it("images are optional: omitted links are stored as null", async () => {
+    const { id: s } = await createSeason(actor, seasonInput);
+    const { id: t } = await createTeam(actor, teamInput);
+    const { id: p } = await createPlayer(actor, playerInput);
+    expect(h.db.read(`seasons/${s}`)).toMatchObject({ logoUrl: null, bannerUrl: null });
+    expect(h.db.read(`teams/${t}`)).toMatchObject({ logoUrl: null });
+    expect(h.db.read(`players/${p}`)).toMatchObject({ profileImageUrl: null });
+  });
+  it("links can be changed and cleared through the normal edit flow, and the change is audited", async () => {
+    const { id: t } = await createTeam(actor, teamInput);
+    await updateTeam(actor, t, { logoUrl: "https://example.com/a.png" });
+    await updateTeam(actor, t, { logoUrl: "https://example.com/b.png" });
+    expect(h.db.read(`teams/${t}`)).toMatchObject({ logoUrl: "https://example.com/b.png" });
+    await updateTeam(actor, t, { logoUrl: null });
+    expect(h.db.read(`teams/${t}`)).toMatchObject({ logoUrl: null });
+    const logs = h.db.all("auditLogs").filter((a) => a.action === "team.update");
+    expect(logs).toHaveLength(3);
+    expect(logs[1]?.changes).toMatchObject({ logoUrl: { from: "https://example.com/a.png", to: "https://example.com/b.png" } });
+
+    const { id: s } = await createSeason(actor, seasonInput);
+    await updateSeason(actor, s, { bannerUrl: "https://example.com/banner.jpg" });
+    expect(h.db.read(`seasons/${s}`)).toMatchObject({ bannerUrl: "https://example.com/banner.jpg" });
+
+    const { id: p } = await createPlayer(actor, playerInput);
+    await updatePlayer(actor, p, { profileImageUrl: "https://example.com/p.jpg" });
+    expect(h.db.read(`players/${p}`)).toMatchObject({ profileImageUrl: "https://example.com/p.jpg" });
+    expect(h.db.read(`players/${p}/private/profile`)).not.toHaveProperty("profileImageUrl"); // photo is public data, not private
+    await updatePlayer(actor, p, { profileImageUrl: null });
+    expect(h.db.read(`players/${p}`)).toMatchObject({ profileImageUrl: null });
+
+    const { id: tn } = await createTournament(actor, tournamentInput(s));
+    await updateTournament(actor, tn, { logoUrl: "https://example.com/cup.png" });
+    expect(h.db.read(`tournaments/${tn}`)).toMatchObject({ logoUrl: "https://example.com/cup.png" });
+  });
+  it("a locked (archived) season refuses image changes like any other edit", async () => {
+    const { id: s } = await createSeason(actor, seasonInput);
+    await changeSeasonStatus(actor, s, "activate"); await changeSeasonStatus(actor, s, "complete"); await changeSeasonStatus(actor, s, "archive");
+    await expect(updateSeason(actor, s, { logoUrl: "https://example.com/x.png" })).rejects.toMatchObject({ status: 409 });
+  });
+});
+

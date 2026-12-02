@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SeasonBadges, TournamentCard, day, registrationLine } from "@/components/public/league-bits";
+import { SeasonBadges, TournamentCard, day, isRegistrationOpen, registrationLine } from "@/components/public/league-bits";
 import { TeamLogo } from "@/components/public/teams-players";
 import { PageHeader } from "@/components/shared/page-header";
 import { Section } from "@/components/shared/section";
-import { StorageImage } from "@/components/shared/storage-image";
+import { RemoteImage } from "@/components/shared/remote-image";
 import { EmptyState } from "@/components/shared/empty-state";
 import { getPublicSeason, getPublicSeasonTeams, getPublicTournaments } from "@/lib/repositories/public-league";
+import { isSafeImageUrl } from "@/lib/validation/image-url";
 import { idSchema } from "@/lib/validation/league";
 import { Users } from "lucide-react";
 
@@ -22,7 +23,7 @@ async function load(raw: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const s = await load((await params).id);
   if (!s) return { title: "Season not found" };
-  return { title: s.name, description: s.description || `${s.name}: teams, tournaments and dates.`, openGraph: { title: s.name, images: s.bannerUrl ? [s.bannerUrl] : undefined } };
+  return { title: s.name, description: s.description || `${s.name}: teams, tournaments and dates.`, openGraph: { title: s.name, images: isSafeImageUrl(s.bannerUrl) ? [s.bannerUrl] : undefined } };
 }
 
 export default async function SeasonPage({ params }: Props) {
@@ -34,12 +35,13 @@ export default async function SeasonPage({ params }: Props) {
       <PageHeader title={s.name} description={s.description || undefined} />
       <div className="container pt-8">
         <div className="flex flex-wrap items-center gap-4">
-          {s.logoUrl ? <StorageImage src={s.logoUrl} alt={`${s.name} logo`} width={64} height={64} className="h-16 w-16 rounded-md object-cover" /> : null}
+          <RemoteImage src={s.logoUrl} alt={`${s.name} logo`} width={64} height={64} className="h-16 w-16 rounded-md object-cover" />
           <SeasonBadges season={s} />
           <p className="text-chalk-dim">{day(s.startDate)} to {day(s.endDate)}</p>
           <p className="text-chalk-mute">{registrationLine(s)}</p>
+          {isRegistrationOpen(s) ? <Link href="/register-player" className="rounded-md bg-gold px-3 py-1.5 text-sm font-medium text-pitch-950 hover:bg-gold-light">Register as a player</Link> : null}
         </div>
-        {s.bannerUrl ? <StorageImage src={s.bannerUrl} alt="" width={1280} height={320} className="mt-6 h-48 w-full rounded-lg object-cover md:h-72" priority /> : null}
+        <RemoteImage src={s.bannerUrl} alt="" width={1280} height={320} className="mt-6 h-48 w-full rounded-lg object-cover md:h-72" priority />
       </div>
       <Section title="Tournaments" href="/tournaments" linkLabel="All tournaments">
         {tournaments.length === 0 ? <p className="text-chalk-mute">No tournaments have been announced for this season yet.</p> : <ul className="grid gap-4 md:grid-cols-2">{tournaments.map((t) => <li key={t.id}><TournamentCard t={t} /></li>)}</ul>}

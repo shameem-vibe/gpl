@@ -8,6 +8,7 @@ import { Section } from "@/components/shared/section";
 import { Badge } from "@/components/ui/badge";
 import { BATTING_STYLE_LABELS, BOWLING_STYLE_LABELS, PLAYING_ROLE_LABELS } from "@/lib/constants/league";
 import { getPublicPlayer } from "@/lib/repositories/public-league";
+import { isSafeImageUrl } from "@/lib/validation/image-url";
 import { idSchema } from "@/lib/validation/league";
 
 export const revalidate = 60;
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const d = await load((await params).id);
   if (!d) return { title: "Player not found" };
   const p = d.player;
-  return { title: p.fullName, description: `${p.fullName}, ${PLAYING_ROLE_LABELS[p.playingRole]} from ${p.village}.`, openGraph: { title: p.fullName, images: p.profileImageUrl ? [p.profileImageUrl] : undefined } };
+  return { title: p.fullName, description: `${p.fullName}, ${PLAYING_ROLE_LABELS[p.playingRole]} from ${p.village}.`, openGraph: { title: p.fullName, images: isSafeImageUrl(p.profileImageUrl) ? [p.profileImageUrl] : undefined } };
 }
 
 export default async function PlayerPage({ params }: Props) {

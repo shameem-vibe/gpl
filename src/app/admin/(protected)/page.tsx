@@ -10,6 +10,11 @@ import { can } from "@/domain/permissions";
 import { requirePagePermission } from "@/lib/auth/guard";
 import { listAuditLogs } from "@/lib/repositories/audit";
 import { countStaff } from "@/lib/repositories/users";
+import { getApplicationStats } from "@/lib/repositories/registrations";
+import { getCurrentSeason, listSeasons } from "@/lib/repositories/seasons";
+import { listSeasonTeams } from "@/lib/repositories/teams";
+import { registrationAvailability } from "@/domain/registration-rules";
+import { todayInDhaka } from "@/domain/season-rules";
 import type { AuditLogEntry } from "@/types/domain";
 
 export const metadata = { title: "Dashboard" };
@@ -25,19 +30,39 @@ export default async function DashboardPage() {
   const seeAll = can(user.role, "audit:read");
   const staff = !preview && can(user.role, "users:manage") ? await safe(countStaff) : null;
   const activity = preview ? null : await safe(() => listAuditLogs({ limit: 8, actorUid: seeAll ? undefined : user.uid }));
+  // Real league status (no made-up numbers): null when the role cannot see it or Firestore is unreachable.
+  const league = preview || !can(user.role, "league:read") ? null : await safe(async () => {
+    const [seasons, current] = await Promise.all([listSeasons(), getCurrentSeason()]);
+    const teams = current ? (await listSeasonTeams(current.id)).length : 0;
+    return { seasons: seasons.length, current, teams };
+  });
+  const apps = preview || !can(user.role, "registrations:review") ? null : await safe(() => getApplicationStats(league?.current?.id));
+  const regState = league?.current ? registrationAvailability(league.current, todayInDhaka()) : null;
   const modules = ADMIN_NAV.filter((i) => i.slug && can(user.role, i.permission));
   const checklist = [
     { label: "Firebase Admin credentials", done: isAdminConfigured(), note: "Set in Vercel environment variables" },
     { label: "Admin sign-in and sessions", done: true, note: "Firebase Auth + httpOnly session cookie" },
     { label: "Firestore security rules deployed", done: false, note: "Cannot be detected from the app. Run: npx firebase-tools deploy --only firestore,storage" },
-    { label: "Seasons and teams", done: false, note: "Phase 3" },
-    { label: "Match scoring", done: false, note: "Phase 5" },
+    ...(league ? [
+      { label: "A season exists", done: league.seasons > 0, note: league.seasons ? `${league.seasons} season(s)` : "Create one under Seasons" },
+      { label: "A current season is set", done: Boolean(league.current), note: league.current ? league.current.name : "Open a season and choose Set as current season" },
+      { label: "Teams registered in the current season", done: league.teams > 0, note: league.teams ? `${league.teams} team(s)` : "Register teams from the season page" },
+      { label: "Player registration is open", done: regState === "open", note: !league.current ? "Needs a current season" : regState === "open" ? "Accepting applications" : regState === "disabled" ? "Switched off. Open it on the season page" : regState === "not_started" ? "Opens on the registration start date" : "Closed" },
+    ] : []),
+    { label: "Match scoring", done: false, note: "Planned for a later phase" },
   ];
   const entries: AuditLogEntry[] = activity?.entries ?? [];
   return (
     <div className="mx-auto max-w-6xl">
       <h1 className="text-5xl">Dashboard</h1>
       <p className="mt-2 text-chalk-dim">Signed in as {user.displayName || user.email} · {ROLE_LABELS[user.role]}</p>
+
+      {apps ? (
+        <Link href="/admin/registrations" className="mt-6 block max-w-md rounded-lg border border-gold/30 bg-pitch-800 p-4 hover:border-gold">
+          <p className="text-sm text-chalk-mute">Player applications{league?.current ? ` · ${league.current.name}` : ""}</p>
+          <p className="mt-1 flex items-baseline gap-3"><span className="font-display text-4xl tabular-nums text-gold">{apps.submitted + apps.under_review}</span><span className="text-chalk-dim">waiting for review ({apps.total} in total)</span></p>
+        </Link>
+      ) : null}
 
       {staff ? (
         <dl className="mt-6 grid grid-cols-2 gap-4 sm:max-w-md">

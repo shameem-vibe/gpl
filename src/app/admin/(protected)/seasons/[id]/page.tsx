@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
-import { ImageUploader } from "@/components/admin/league/image-uploader";
+import { RemoteImage } from "@/components/shared/remote-image";
 import { BackLink, DefList, LoadError, load, PageTitle, SeasonStatusBadge, TournamentStatusBadge } from "@/components/admin/league/page-kit";
 import { SeasonActions, SeasonFormDialog } from "@/components/admin/league/season-controls";
 import { RegisterTeamForm } from "@/components/admin/league/team-controls";
+import { RegistrationToggle } from "@/components/admin/league/registration-controls";
+import { AVAILABILITY_MESSAGES, registrationAvailability } from "@/domain/registration-rules";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { can } from "@/domain/permissions";
 import { isSeasonDetailsLocked, isSeasonStructureLocked, registrationState, todayInDhaka } from "@/domain/season-rules";
 import { requirePagePermission } from "@/lib/auth/guard";
-import { isStorageConfigured } from "@/lib/firebase/admin";
 import { getPlayersByIds } from "@/lib/repositories/players";
 import { getSeason, getSeasonOverview } from "@/lib/repositories/seasons";
 import { getTeamsByIds, listSeasonTeams, listTeams } from "@/lib/repositories/teams";
@@ -49,7 +50,6 @@ export default async function SeasonDetailPage({ params }: { params: Promise<{ i
   const structureLocked = isSeasonStructureLocked(season.status);
   const detailsLocked = isSeasonDetailsLocked(season.status);
   const registered = new Set(seasonTeams.map((t) => t.teamId));
-  const storageReady = isStorageConfigured();
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -80,12 +80,24 @@ export default async function SeasonDetailPage({ params }: { params: Promise<{ i
         </Card>
         <Card>
           <CardHeader><CardTitle>Branding</CardTitle></CardHeader>
-          <CardContent className="space-y-5">
-            <ImageUploader kind="season-logo" entityId={season.id} currentUrl={season.logoUrl} label="Season logo" maxEdge={512} enabled={canSeasons && !detailsLocked} storageReady={storageReady} />
-            <ImageUploader kind="season-banner" entityId={season.id} currentUrl={season.bannerUrl} label="Season banner" maxEdge={1600} enabled={canSeasons && !detailsLocked} storageReady={storageReady} shape="wide" />
+          <CardContent className="space-y-4">
+            <div><p className="mb-1 text-sm text-chalk-mute">Logo</p><div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-md border border-chalk/15 bg-pitch-950"><RemoteImage src={season.logoUrl} alt="Season logo" width={96} height={96} className="h-full w-full object-cover" fallback={<span className="px-1 text-center text-xs text-chalk-mute">{season.logoUrl ? "Link not loading" : "None"}</span>} /></div></div>
+            <div><p className="mb-1 text-sm text-chalk-mute">Banner</p><div className="flex h-24 w-48 items-center justify-center overflow-hidden rounded-md border border-chalk/15 bg-pitch-950"><RemoteImage src={season.bannerUrl} alt="Season banner" width={192} height={96} className="h-full w-full object-cover" fallback={<span className="px-1 text-center text-xs text-chalk-mute">{season.bannerUrl ? "Link not loading" : "None"}</span>} /></div></div>
+            <p className="text-xs text-chalk-mute">Images are links to pictures hosted elsewhere. Change them with Edit details.</p>
           </CardContent>
         </Card>
       </div>
+
+      <Card className="mt-6">
+        <CardHeader><CardTitle>Player registration</CardTitle><Link href={`/admin/registrations?season=${season.id}`} className="text-sm font-medium text-gold hover:underline">View applications</Link></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-chalk-dim">
+            {AVAILABILITY_MESSAGES[registrationAvailability(season, todayInDhaka())]}{" "}
+            {season.registrationEnabled ? `The public form accepts applications from ${day(season.registrationStartDate)} to ${day(season.registrationEndDate)}.` : "Switch it on to let players apply, within the registration dates above."}
+          </p>
+          {canSeasons && !structureLocked ? <RegistrationToggle seasonId={season.id} enabled={season.registrationEnabled} /> : null}
+        </CardContent>
+      </Card>
 
       {canSeasons && season.status !== "archived" ? (
         <Card className="mt-6"><CardHeader><CardTitle>Lifecycle</CardTitle></CardHeader><CardContent><SeasonActions season={season} /></CardContent></Card>

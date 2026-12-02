@@ -18,7 +18,7 @@ import type { Season } from "@/types/league";
 
 const EDITABLE = [
   "name", "description", "format", "formatConfig", "numberOfTeams", "oversPerInnings", "playersPerSide", "maxOversPerBowler",
-  "pointsForWin", "pointsForTie", "pointsForNoResult", "pointsForLoss", "rules", "venues", "seasonId",
+  "pointsForWin", "pointsForTie", "pointsForNoResult", "pointsForLoss", "rules", "venues", "seasonId", "logoUrl",
 ] as const;
 
 function assertSeasonOpen(season: Season | null): Season {
@@ -35,7 +35,7 @@ export async function createTournament(actor: AdminUser, input: CreateTournament
     const ref = await allocateRef(tx, tournamentsCol(), base);
     tx.create(ref, {
       ...input, formatConfig,
-      logoUrl: null, logoPath: null, participatingTeamIds: [], status: "draft",
+      participatingTeamIds: [], status: "draft",
       createdAt: serverTimestamp(), createdBy: actor.uid, updatedAt: serverTimestamp(), updatedBy: actor.uid, schemaVersion: 1,
     });
     auditIn(tx, { actor: actorOf(actor), action: "tournament.create", targetType: "tournament", targetId: ref.id, summary: `Created tournament ${input.name} in ${input.seasonId}` });
