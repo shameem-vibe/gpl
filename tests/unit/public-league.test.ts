@@ -73,7 +73,7 @@ describe("public league data", () => {
   });
   it("hides draft tournaments but shows others with their participating teams", async () => {
     const { s, t } = await world();
-    const base = { seasonId: s, name: "Cup", description: "", format: "round_robin" as const, formatConfig: {}, numberOfTeams: 4, oversPerInnings: 10, playersPerSide: 11, maxOversPerBowler: null, pointsForWin: 2, pointsForTie: 1, pointsForNoResult: 1, pointsForLoss: 0, rules: "", venues: [], logoUrl: null as string | null };
+    const base = { seasonId: s, name: "Cup", description: "", format: "round_robin" as const, formatConfig: {}, numberOfTeams: 4, oversPerInnings: 10, playersPerSide: 11, maxOversPerBowler: null, pointsForWin: 2, pointsForTie: 1, pointsForNoResult: 1, pointsForLoss: 0, scoringRules: { wideRuns: 1, noBallRuns: 1, freeHitOnNoBall: true, superOver: false, minOversForResult: null }, rules: "", venues: [], logoUrl: null as string | null };
     const { id } = await createTournament(actor, base);
     expect(await getPublicTournament(id)).toBeNull();
     expect(await getPublicTournaments(s)).toHaveLength(0);

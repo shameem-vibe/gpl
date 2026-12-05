@@ -34,7 +34,7 @@ export const toPublicTeam = (t: Team): PublicTeam => ({
 export const toPublicTournament = (t: Tournament): PublicTournament => ({
   id: t.id, seasonId: t.seasonId, name: t.name, description: t.description, logoUrl: t.logoUrl, format: t.format, formatConfig: t.formatConfig,
   numberOfTeams: t.numberOfTeams, oversPerInnings: t.oversPerInnings, playersPerSide: t.playersPerSide, maxOversPerBowler: t.maxOversPerBowler,
-  pointsForWin: t.pointsForWin, pointsForTie: t.pointsForTie, pointsForNoResult: t.pointsForNoResult, pointsForLoss: t.pointsForLoss,
+  pointsForWin: t.pointsForWin, pointsForTie: t.pointsForTie, pointsForNoResult: t.pointsForNoResult, pointsForLoss: t.pointsForLoss, scoringRules: t.scoringRules,
   rules: t.rules, venues: t.venues, participatingTeamIds: t.participatingTeamIds, status: t.status,
 });
 

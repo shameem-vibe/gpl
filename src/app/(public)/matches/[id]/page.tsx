@@ -1,0 +1,50 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { MatchCenter } from "@/components/public/match/match-center";
+import { MATCH_STATUS_LABELS } from "@/domain/match-rules";
+import { liveFields } from "@/domain/scoring/public-view";
+import { getPublicStreamForMatch } from "@/lib/repositories/public-content";
+import { getPublicMatch, readLiveSnapshot } from "@/lib/repositories/public-matches";
+import { formatDate, formatTime } from "@/lib/utils/format";
+import { idSchema } from "@/lib/validation/league";
+
+export const revalidate = 30;
+type Props = { params: Promise<{ id: string }> };
+async function load(raw: string) { const id = idSchema.safeParse(raw); return id.success ? getPublicMatch(id.data) : null; }
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const x = await load((await params).id);
+  if (!x) return { title: "Match not found", robots: { index: false } };
+  const { match: m } = x;
+  const title = `${m.teamNames[m.teamAId]} v ${m.teamNames[m.teamBId]}`;
+  const description = m.result?.text ?? `${m.title} · ${formatDate(m.startsAt)} · ${m.venue}`;
+  return { title, description, openGraph: { title, description, type: "website" } };
+}
+
+export default async function MatchPage({ params }: Props) {
+  const x = await load((await params).id);
+  if (!x) notFound();
+  const { match: m, teamA, teamB } = x;
+  const [snap, stream] = await Promise.all([readLiveSnapshot(m.id), getPublicStreamForMatch(m.id)]);
+  const color = (t: typeof teamA) => t?.primaryColor ?? "#D4A93C";
+  return (
+    <>
+      <div className="stripes border-b border-chalk/10 bg-pitch-800/40">
+        <div className="container py-8 md:py-12">
+          <p className="text-sm text-chalk-mute"><Link href="/matches" className="text-gold hover:underline">Fixtures</Link> · {m.title}{m.stage ? ` · ${m.stage}` : ""} · {MATCH_STATUS_LABELS[m.status]}</p>
+          <h1 className="mt-2 flex flex-wrap items-center gap-x-4 text-5xl md:text-7xl">
+            <span style={{ borderBottom: `4px solid ${color(teamA)}` }}>{m.teamNames[m.teamAId]}</span><span className="text-chalk-mute">v</span><span style={{ borderBottom: `4px solid ${color(teamB)}` }}>{m.teamNames[m.teamBId]}</span>
+          </h1>
+          <p className="mt-3 text-chalk-dim">{formatDate(m.startsAt)}, {formatTime(m.startsAt)} · {m.venue}{m.ground ? ` (${m.ground})` : ""} · {m.formatLabel}</p>
+          {m.toss ? <p className="mt-1 text-chalk-dim">{m.teamNames[m.toss.winnerTeamId]} won the toss and chose to {m.toss.decision === "bat" ? "bat" : "bowl"}{m.toss.note ? `. ${m.toss.note}` : ""}</p> : null}
+          {m.officials.umpire1 || m.officials.umpire2 ? <p className="mt-1 text-sm text-chalk-mute">Umpires: {[m.officials.umpire1, m.officials.umpire2].filter(Boolean).join(" and ")}{m.officials.referee ? ` · Referee: ${m.officials.referee}` : ""}</p> : null}
+          {m.status === "postponed" || m.status === "cancelled" || m.status === "abandoned" ? <p className="mt-3 rounded bg-gold/10 p-3 text-gold">{MATCH_STATUS_LABELS[m.status]}{m.statusReason ? `: ${m.statusReason}` : ""}</p> : null}
+        </div>
+      </div>
+      <div className="container py-8">
+        <MatchCenter match={m} initial={{ fields: liveFields(m), state: snap.state, feed: snap.feed }} youtubeId={stream?.youtubeId ?? null} />
+      </div>
+    </>
+  );
+}

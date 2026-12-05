@@ -13,7 +13,7 @@
 | Trusted server code | Next.js Route Handlers + Admin SDK | Cloud Functions require the Blaze plan |
 | Images | Optional https links to pictures hosted elsewhere (no uploads, no Firebase Storage) | Storage needs the paid Blaze plan, which this project does not use |
 | Bot protection | Cloudflare Turnstile + App Check (reCAPTCHA v3) | Free |
-| Live updates | One Firestore listener on one small `liveState` doc | Keeps reads under the 50k/day Spark quota; fallback is polling |
+| Live updates | Listeners on the match document, one scorecard document and the latest 60 balls; stop when the tab is hidden or the match is finalized; fallback is a CDN-cached polling route (5 s) | Keeps reads under the 50k/day Spark quota |
 
 ## Folder map
 ```
@@ -65,8 +65,10 @@ Every API mutation: assertSameOrigin -> requirePermission(p) -> Zod parse -> ser
 |---|:-:|:-:|:-:|:-:|:-:|
 | dashboard:view | ✔ | ✔ | ✔ | ✔ | ✔ |
 | seasons:manage, teams:manage (also squads), registrations:review | ✔ | ✔ | | | |
-| matches:manage | ✔ | ✔ | ✔ | | |
-| scoring:write | ✔ | | ✔ | | |
+| matches:manage (create, edit, XI, toss, start, finalize) | ✔ | ✔ | | | |
+| scoring:write (score the ASSIGNED match; Super Admin any) | ✔ | ✔ | ✔ | | |
+| scoring:correct (reopen a finalized match; correct any match) | ✔ | ✔ | | | |
+| commentary:write | ✔ | ✔ | ✔ | ✔ | |
 | players:manage (also unlocks private contact details) | ✔ | ✔ | | | |
 | tournaments:manage | ✔ | ✔ | | | |
 | league:read (view seasons, tournaments, teams, players, squads; no private details) | ✔ | ✔ | ✔ | ✔ | ✔ |
@@ -124,3 +126,34 @@ Player documents are built by `buildPlayerDocs()` (extracted from `createPlayer`
 - **Approval is idempotent, serialised and identity-checked.** See DATABASE_SCHEMA "Approval transaction". A strong identity match must be linked, a link must verify against the player's private profile, a new player is never created beside a strong match, and no team is assigned.
 - **Why no Turnstile:** the brief asked for Firebase App Check, which is already in the stack. App Check + honeypot + durable per-IP limits + one-live-application-per-person is enough for a village league without adding a third-party script and CSP surface. The `guardPublic()` function is the single place to add another check.
 - **Notifications are an interface, not a feature.** The default provider does nothing and the admin UI says so.
+
+## Match management and live scoring (Phase 5)
+
+### Layers (nothing duplicated)
+```
+src/domain/scoring/        PURE cricket rules: engine, stats, result, standings, commentary, feed, context. No Firebase or React.
+src/domain/match-rules.ts  status transitions, readiness, Playing XI validation, fixture clashes
+src/lib/validation/match.ts  Zod schemas (including every scoring event)
+src/lib/repositories/      matches.ts (only Firestore access), public-matches.ts (cached public reads), match-admin.ts
+src/lib/services/          matches.ts (management), scoring.ts (ball events, undo, finalize, reopen, commentary)
+src/app/api/admin/matches/ thin route handlers: origin -> permission -> Zod -> service -> cache tag
+src/app/api/public/matches/[id]/live   read-only polling fallback
+src/components/admin/{matches,scoring}, src/components/public/match
+```
+The scorer console imports the SAME engine as the server. It runs each ball locally to give instant feedback and to refuse impossible entries before sending, but the server re-applies the event to its own stored state and is the only authority.
+
+### Scoring write path (one transaction per ball)
+1. Route: same-origin check, `scoring:write`, Zod validation of the event shape (no unknown fields, bounded numbers, key format).
+2. Service transaction reads the match, the private config and the idempotency key. Not the assigned scorer (and not a Super Admin) -> 403. A key seen before -> return the earlier answer, write nothing.
+3. It reads the scorecard and requires `expectedSeq == lastSeq` (409 otherwise).
+4. The pure engine applies the event. A rule violation throws and **nothing is written**.
+5. It writes: the ball event (with generated commentary), the new scorecard, the compact `live` scoreboard on the match, and the idempotency key. Reading the scorecard inside the transaction means two simultaneous requests conflict and the loser is retried against the new state, where it fails the sequence check.
+
+### Corrections
+Undo appends a `void` record that cancels the newest active event, then rebuilds the scorecard by replaying all events (the engine skips cancelled ones). History is never edited or deleted, and each undo is audited with a reason. A finalized match must be reopened (`scoring:correct`, audited) before it can change. `verifyScorecard` replays the events and compares them with the stored scorecard (and can repair it).
+
+### Reads
+Public match data is read through `public-matches.ts` (published matches only, whitelisted by construction because the scorer and notes live in a private document). Lists are cached for 60 s and invalidated by management actions (tag `league`); **per-ball actions deliberately do not invalidate caches**, because live data flows through listeners and the polling route.
+
+### Standings
+`getPublicStandings` rebuilds the table on the server from the finalized results stored on matches (each result carries its own points and run/over figures). Sorting: points, wins, net run rate. Only league-stage matches count.

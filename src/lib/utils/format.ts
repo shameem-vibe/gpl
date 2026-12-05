@@ -8,3 +8,6 @@ export const formatTime = (iso: string) => timeFmt.format(new Date(iso));
 /** Overs as cricket notation, e.g. 83 legal balls -> "13.5" */
 export const formatOvers = (legalBalls: number) => `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 export const formatBdt = (amount: number) => `৳${amount.toLocaleString("en-IN")}`;
+
+/** ISO instant -> "2026-12-05T09:00" in Bangladesh time, the value a datetime-local input needs. */
+export const toDhakaInput = (iso: string) => new Date(new Date(iso).getTime() + 6 * 3600_000).toISOString().slice(0, 16);

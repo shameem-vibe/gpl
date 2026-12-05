@@ -1,8 +1,10 @@
-import type { AuctionSummary, MatchSummary, NewsItem, Sponsor, VideoItem } from "@/types/domain";
+import type { AuctionSummary } from "@/types/domain";
 import type { PlayerPublicProfile, PublicTeam } from "@/types/league";
 import * as dev from "@/data/dev-data";
 import { isAdminConfigured } from "@/lib/firebase/admin";
 import { SEASON_STATUS_LABELS } from "@/lib/constants/league";
+import { getPublicNewsList, getPublicSponsors, getPublicVideoList, type PublicNews, type PublicSponsor, type PublicVideo } from "@/lib/repositories/public-content";
+import { getPublicHomeMatches, type MatchWithTeams } from "@/lib/repositories/public-matches";
 import { getCurrentPublicSeason, getPublicSeasonTeams, listPublicPlayers } from "@/lib/repositories/public-league";
 
 export interface HomeSeason { id: string | null; name: string; year: number; status: string; teams: number; players: number | null; matches: number | null }
@@ -15,15 +17,15 @@ export interface HomeData {
   /** true while any section is development data (drives the hero scoreboard badge) */
   isSample: boolean;
   season: HomeSeason | null;
-  live: MatchSummary | null;
-  upcoming: MatchSummary[];
-  results: MatchSummary[];
+  live: MatchWithTeams | null;
+  upcoming: MatchWithTeams[];
+  results: MatchWithTeams[];
   teams: PublicTeam[];
   players: PlayerPublicProfile[];
   auction: AuctionSummary | null;
-  videos: VideoItem[];
-  news: NewsItem[];
-  sponsors: Sponsor[];
+  videos: PublicVideo[];
+  news: PublicNews[];
+  sponsors: PublicSponsor[];
 }
 
 const sampleTeams = (): PublicTeam[] => dev.sampleTeams.map((t) => ({ id: t.id, name: t.name, shortName: t.shortName, logoUrl: null, primaryColor: t.color, secondaryColor: "#FFFFFF", description: "", ownerName: "", status: "active" }));
@@ -46,11 +48,17 @@ export async function getHomeData(): Promise<HomeData> {
     teams = seasonTeams.map((t) => t.team);
     players = (await listPublicPlayers("", "", "", 6)).players;
   }
-  const sample: SampleFlags = { season: !real, teams: !real, players: !real, matches: true, auction: true, videos: true, news: true, sponsors: true };
+  let matches = { live: [] as MatchWithTeams[], upcoming: [] as MatchWithTeams[], results: [] as MatchWithTeams[] };
+  if (real) matches = await getPublicHomeMatches();
+  let videos: PublicVideo[] = [];
+  let news: PublicNews[] = [];
+  let sponsors: PublicSponsor[] = [];
+  if (real) [videos, news, sponsors] = await Promise.all([getPublicVideoList(3), getPublicNewsList(3), getPublicSponsors()]);
+  const sample: SampleFlags = { season: !real, teams: !real, players: !real, matches: false, auction: true, videos: false, news: false, sponsors: false };
   return {
-    sample, isSample: true, season,
-    live: dev.sampleLiveMatch, upcoming: dev.sampleUpcoming, results: dev.sampleResults,
+    sample, isSample: sample.season || sample.teams || sample.players || sample.auction, season,
+    live: matches.live[0] ?? null, upcoming: matches.upcoming, results: matches.results,
     teams, players,
-    auction: dev.sampleAuction, videos: dev.sampleVideos, news: dev.sampleNews, sponsors: dev.sampleSponsors,
+    auction: dev.sampleAuction, videos, news, sponsors,
   };
 }

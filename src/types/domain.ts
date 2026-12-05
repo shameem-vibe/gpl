@@ -3,7 +3,6 @@
 export const ROLES = ["superAdmin", "admin", "scorer", "editor", "auctionManager"] as const;
 export type Role = (typeof ROLES)[number];
 export type ContentStatus = "draft" | "published";
-export type MatchStatus = "scheduled" | "live" | "innings_break" | "completed" | "abandoned";
 
 /** Slim team reference used by match summaries (sample data until Phase 4). Full team types live in league.ts. */
 export interface TeamSummary {
@@ -12,51 +11,6 @@ export interface TeamSummary {
   shortName: string;
   color: string;
   logoUrl?: string;
-}
-
-export interface InningsScore {
-  teamId: string;
-  runs: number;
-  wickets: number;
-  legalBalls: number;
-}
-
-export interface MatchSummary {
-  id: string;
-  seasonId: string;
-  status: MatchStatus;
-  stage: string;
-  venue: string;
-  startsAt: string;
-  teamA: TeamSummary;
-  teamB: TeamSummary;
-  scoreA?: InningsScore;
-  scoreB?: InningsScore;
-  resultText?: string;
-}
-
-export interface NewsItem {
-  id: string;
-  title: string;
-  excerpt: string;
-  publishedAt: string;
-  category: string;
-}
-
-export interface VideoItem {
-  id: string;
-  title: string;
-  youtubeId?: string;
-  duration?: string;
-  publishedAt: string;
-}
-
-export interface Sponsor {
-  id: string;
-  name: string;
-  tier: "title" | "gold" | "partner";
-  logoUrl?: string;
-  url?: string;
 }
 
 export interface AuctionSummary {
@@ -128,7 +82,22 @@ export type AuditAction =
   | "registration.reopen"
   | "registration.note"
   | "registration.player_created"
-  | "registration.player_linked";
+  | "registration.player_linked"
+  | "content.create"
+  | "content.update"
+  | "content.publish"
+  | "content.unpublish"
+  | "match.create"
+  | "match.update"
+  | "match.reschedule"
+  | "match.status_change"
+  | "match.lineup"
+  | "match.toss"
+  | "match.start"
+  | "match.finalize"
+  | "match.reopen"
+  | "score.undo"
+  | "score.rebuild";
 
 export interface AuditLogEntry {
   id: string;
@@ -136,7 +105,7 @@ export interface AuditLogEntry {
   actorEmail: string | null;
   actorRole: Role | null;
   action: AuditAction;
-  targetType: "user" | "session" | "season" | "tournament" | "team" | "player" | "seasonTeam" | "seasonPlayer" | "image" | "registration";
+  targetType: "user" | "session" | "season" | "tournament" | "team" | "player" | "seasonTeam" | "seasonPlayer" | "image" | "registration" | "news" | "video" | "sponsor" | "stream" | "match";
   targetId: string;
   summary: string;
   /** Small before/after map. Must never contain secrets, tokens, links or passwords. */

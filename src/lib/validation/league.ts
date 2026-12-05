@@ -6,7 +6,7 @@ import { MAX_SQUAD_SIZE } from "@/domain/squad-rules";
 import { optionalImageUrl } from "@/lib/validation/image-url";
 import {
   BATTING_STYLES, BOWLING_STYLES, PLAYER_STATUSES, PLAYING_ROLES, PARTICIPATION_STATUSES, REGISTRATION_STATUSES,
-  SEASON_STATUSES, TEAM_STATUSES, TOURNAMENT_FORMATS, TOURNAMENT_STATUSES,
+  DEFAULT_SCORING_RULES, SEASON_STATUSES, TEAM_STATUSES, TOURNAMENT_FORMATS, TOURNAMENT_STATUSES,
 } from "@/types/league";
 
 export const idSchema = z.string().regex(ID_PATTERN, "Invalid id.");
@@ -53,6 +53,10 @@ const formatConfigInput = z.object({
 }).strict();
 const venueSchema = z.object({ name: text(2, 80, "Venue name"), address: longText(200, "Venue address").default("") }).strict();
 
+export const scoringRulesSchema = z.object({
+  wideRuns: intIn(0, 5, "Wide penalty"), noBallRuns: intIn(0, 5, "No-ball penalty"),
+  freeHitOnNoBall: z.boolean(), superOver: z.boolean(), minOversForResult: intIn(1, 50, "Minimum overs").nullable(),
+}).strict();
 const tournamentFields = {
   name: text(2, 80, "Tournament name"),
   description: longText(2000, "Description"),
@@ -66,6 +70,7 @@ const tournamentFields = {
   pointsForTie: intIn(0, 10, "Points for a tie"),
   pointsForNoResult: intIn(0, 10, "Points for no result"),
   pointsForLoss: intIn(0, 10, "Points for a loss"),
+  scoringRules: scoringRulesSchema,
   rules: longText(5000, "Rules"),
   venues: z.array(venueSchema).max(20, "At most 20 venues."),
   logoUrl: optionalImageUrl,
@@ -81,6 +86,7 @@ export const createTournamentSchema = z.object({
   pointsForTie: tournamentFields.pointsForTie.default(1),
   pointsForNoResult: tournamentFields.pointsForNoResult.default(1),
   pointsForLoss: tournamentFields.pointsForLoss.default(0),
+  scoringRules: scoringRulesSchema.default(DEFAULT_SCORING_RULES),
   rules: tournamentFields.rules.default(""),
   venues: tournamentFields.venues.default([]),
   logoUrl: optionalImageUrl.default(null),

@@ -19,7 +19,7 @@ import { applySquadChange } from "@/lib/services/squads";
 
 const tournamentInput = (seasonId: string, over = {}) => ({
   seasonId, name: "Main Cup", description: "", format: "round_robin" as const, formatConfig: {}, numberOfTeams: 4, oversPerInnings: 10,
-  playersPerSide: 11, maxOversPerBowler: null, pointsForWin: 2, pointsForTie: 1, pointsForNoResult: 1, pointsForLoss: 0, rules: "", venues: [], logoUrl: null as string | null, ...over,
+  playersPerSide: 11, maxOversPerBowler: null, pointsForWin: 2, pointsForTie: 1, pointsForNoResult: 1, pointsForLoss: 0, scoringRules: { wideRuns: 1, noBallRuns: 1, freeHitOnNoBall: true, superOver: false, minOversForResult: null }, rules: "", venues: [], logoUrl: null as string | null, ...over,
 });
 
 async function bootSeason(name = "GPL Season 1") {
