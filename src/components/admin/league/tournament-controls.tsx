@@ -33,6 +33,9 @@ export function TournamentFormDialog({ tournament, seasons }: { tournament?: Tou
     maxOversPerBowler: tournament?.maxOversPerBowler ? String(tournament.maxOversPerBowler) : "",
     pointsForWin: String(tournament?.pointsForWin ?? 2), pointsForTie: String(tournament?.pointsForTie ?? 1),
     pointsForNoResult: String(tournament?.pointsForNoResult ?? 1), pointsForLoss: String(tournament?.pointsForLoss ?? 0),
+    wideRuns: String(tournament?.scoringRules.wideRuns ?? 1), noBallRuns: String(tournament?.scoringRules.noBallRuns ?? 1),
+    freeHit: tournament?.scoringRules.freeHitOnNoBall === false ? "no" : "yes", superOver: tournament?.scoringRules.superOver ? "yes" : "no",
+    minOvers: tournament?.scoringRules.minOversForResult ? String(tournament.scoringRules.minOversForResult) : "",
     rules: tournament?.rules ?? "", venues: venuesToText(tournament),
   };
   const [v, setV] = useState(initial);
@@ -42,6 +45,7 @@ export function TournamentFormDialog({ tournament, seasons }: { tournament?: Tou
     formatConfig: { groups: numOrNull(x.groups), advancePerGroup: numOrNull(x.advancePerGroup), thirdPlacePlayoff: x.thirdPlacePlayoff === "yes", legs: x.legs === "2" ? 2 : 1, customNotes: x.customNotes },
     numberOfTeams: Number(x.numberOfTeams), oversPerInnings: Number(x.oversPerInnings), playersPerSide: Number(x.playersPerSide), maxOversPerBowler: numOrNull(x.maxOversPerBowler),
     pointsForWin: Number(x.pointsForWin), pointsForTie: Number(x.pointsForTie), pointsForNoResult: Number(x.pointsForNoResult), pointsForLoss: Number(x.pointsForLoss),
+    scoringRules: { wideRuns: Number(x.wideRuns), noBallRuns: Number(x.noBallRuns), freeHitOnNoBall: x.freeHit === "yes", superOver: x.superOver === "yes", minOversForResult: numOrNull(x.minOvers) },
     rules: x.rules, venues: textToVenues(x.venues),
   });
 
@@ -71,7 +75,7 @@ export function TournamentFormDialog({ tournament, seasons }: { tournament?: Tou
       <DialogTrigger asChild>
         {editing ? <Button variant="outline"><Pencil className="h-4 w-4" aria-hidden />Edit tournament</Button> : <Button disabled={!seasons.length}><Plus className="h-4 w-4" aria-hidden />New tournament</Button>}
       </DialogTrigger>
-      <DialogContent title={editing ? "Edit tournament" : "New tournament"} description="Scheduling and scoring are added in later phases. This sets the format and rules." className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent title={editing ? "Edit tournament" : "New tournament"} description="Sets the format, scoring rules and points. Matches copy these rules when they are created." className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <form onSubmit={submit} className="space-y-4" noValidate aria-busy={pending}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="tn-season" label="Season" hint={seasonLocked ? "Can only change while the tournament is a draft." : undefined}>
@@ -112,6 +116,16 @@ export function TournamentFormDialog({ tournament, seasons }: { tournament?: Tou
             </div>
           </fieldset>
 
+          <fieldset className="space-y-4 rounded-md border border-chalk/10 p-4">
+            <legend className="px-1 text-sm font-medium text-chalk-dim">Scoring rules</legend>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field id="tn-wide" label="Wide penalty (runs)"><Input id="tn-wide" type="number" min={0} max={5} value={v.wideRuns} onChange={set("wideRuns")} disabled={pending} /></Field>
+              <Field id="tn-nb" label="No-ball penalty (runs)"><Input id="tn-nb" type="number" min={0} max={5} value={v.noBallRuns} onChange={set("noBallRuns")} disabled={pending} /></Field>
+              <Field id="tn-fh" label="Free hit after a no-ball"><Select id="tn-fh" value={v.freeHit} onChange={set("freeHit")} disabled={pending}><option value="yes">Yes</option><option value="no">No</option></Select></Field>
+              <Field id="tn-so" label="Super over if tied"><Select id="tn-so" value={v.superOver} onChange={set("superOver")} disabled={pending}><option value="no">No (tie stands)</option><option value="yes">Yes</option></Select></Field>
+              <Field id="tn-min" label="Minimum overs for a result" hint="Optional. Fewer overs = no result."><Input id="tn-min" type="number" min={1} max={50} value={v.minOvers} onChange={set("minOvers")} disabled={pending} /></Field>
+            </div>
+          </fieldset>
           <Field id="tn-venues" label="Venues" hint="One per line. Optional address after a | sign, e.g. Central Ground | Gobindapur."><Textarea id="tn-venues" value={v.venues} onChange={set("venues")} disabled={pending} /></Field>
           <Field id="tn-rules" label="Rules (shown publicly)"><Textarea id="tn-rules" value={v.rules} onChange={set("rules")} disabled={pending} className="min-h-32" /></Field>
           {error ? <Alert variant="error">{error}</Alert> : null}

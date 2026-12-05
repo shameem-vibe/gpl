@@ -1,4 +1,4 @@
-# Firestore schema (v2, Phase 3)
+# Firestore schema (v3, Phase 5)
 
 Dates are Firestore Timestamps in the database and ISO strings at the app boundary. Money is integer BDT.
 
@@ -29,7 +29,7 @@ Dates are Firestore Timestamps in the database and ISO strings at the app bounda
 | `auditLogs/{id}` | actorUid, actorEmail, actorRole, action, targetType, targetId, summary, changes{field:{from,to}}, createdAt (server timestamp). Append-only. | super admin |
 
 ## Indexes
-See `firebase/firestore.indexes.json` (status+startsAt for fixtures, status+publishedAt for news/videos, innings+seq for balls, actorUid+createdAt for audit logs filtered by administrator, and for players: status+nameLower, playingRole+nameLower, status+playingRole+nameLower for the filtered, name-prefix-searchable, paginated player lists). Every other league query is equality-only or on a bounded collection and needs no composite index. After deploying, wait for the indexes to finish building (Firebase console -> Firestore -> Indexes) before using filtered player lists.
+See `firebase/firestore.indexes.json` (none for `matches` (Phase 5: its queries use equality filters and sort in memory, bounded to 500 matches; the old status+startsAt index for the unused nested path was removed), status+publishedAt for news/videos, innings+seq for balls, actorUid+createdAt for audit logs filtered by administrator, and for players: status+nameLower, playingRole+nameLower, status+playingRole+nameLower for the filtered, name-prefix-searchable, paginated player lists). Every other league query is equality-only or on a bounded collection and needs no composite index. After deploying, wait for the indexes to finish building (Firebase console -> Firestore -> Indexes) before using filtered player lists.
 
 ## Migrations
 Add a `schemaVersion` field to documents whose shape changes; migrate with a one-off Admin SDK script and document it here.
@@ -38,7 +38,7 @@ Add a `schemaVersion` field to documents whose shape changes; migrate with a one
 Firebase Auth holds credentials (hashed by Firebase; no password is ever stored by this app). The role is a signed **custom claim** `{ role }` on the Auth user, mirrored in `users/{uid}.role`. Login succeeds only when the claim and the Firestore record agree and `active` is true. The `disabled` flag on the Auth user mirrors `active == false`.
 
 ## Audit actions
-`season.create/update/activate/complete/archive/set_current/registration_toggle`, `registration.submit/applicant_response/review/approve/reject/waitlist/request_info/reopen/note/player_created/player_linked` (Phase 4), `tournament.create/update/status_change/teams_update`, `team.create/update/status_change/season_register/season_update/season_withdraw`, `player.create/update/status_change/season_enroll/season_update`, `squad.add/remove/transfer/captain_change`, `image.upload/remove` (Phase 3). Phase 2: `auth.login`, `auth.login_denied`, `auth.logout`, `user.create`, `user.update`, `user.role_change`, `user.deactivate`, `user.reactivate`, `user.reset_link_issued`. `changes` never contains passwords, tokens or links.
+`season.create/update/activate/complete/archive/set_current/registration_toggle`, `registration.submit/applicant_response/review/approve/reject/waitlist/request_info/reopen/note/player_created/player_linked` (Phase 4), `tournament.create/update/status_change/teams_update`, `team.create/update/status_change/season_register/season_update/season_withdraw`, `player.create/update/status_change/season_enroll/season_update`, `squad.add/remove/transfer/captain_change`, `image.upload/remove` (Phase 3). Phase 5: `content.create/update/publish/unpublish` (targets news, video, sponsor, stream), `match.create/update/reschedule/status_change/lineup/toss/start/finalize/reopen`, `score.undo`, `score.rebuild`. Individual balls are NOT audited (each ball document records the scorer and time); corrections, finalization and reopening are. Phase 2: `auth.login`, `auth.login_denied`, `auth.logout`, `user.create`, `user.update`, `user.role_change`, `user.deactivate`, `user.reactivate`, `user.reset_link_issued`. `changes` never contains passwords, tokens or links.
 
 ## Migration note
 Phase 1 documented the audit timestamp as `at`; Phase 2 uses `createdAt`. No audit data existed before Phase 2, so no migration is needed.
@@ -60,7 +60,7 @@ Conventions:
 - Completed and archived seasons are locked: no team registration, squad, captain, player-participation or tournament changes. Descriptive details (name, description, images, dates) stay editable until archived.
 
 ### `tournaments/{tid}`
-`seasonId`, `name`, `description`, `logoUrl`, `format` (`round_robin` | `knockout` | `group_knockout` | `custom`), `formatConfig{groups, advancePerGroup, thirdPlacePlayoff, legs, customNotes}` (only the settings relevant to the format are kept), `numberOfTeams` (2 to 32), `oversPerInnings`, `playersPerSide`, `maxOversPerBowler`, `pointsForWin/Tie/NoResult/Loss`, `rules`, `venues[{name,address}]`, `participatingTeamIds[]`, `status` (`draft` | `upcoming` | `ongoing` | `completed` | `cancelled`), timestamps.
+`seasonId`, `name`, `description`, `logoUrl`, `format` (`round_robin` | `knockout` | `group_knockout` | `custom`), `formatConfig{groups, advancePerGroup, thirdPlacePlayoff, legs, customNotes}` (only the settings relevant to the format are kept), `numberOfTeams` (2 to 32), `oversPerInnings`, `playersPerSide`, `maxOversPerBowler`, `pointsForWin/Tie/NoResult/Loss`, `scoringRules{wideRuns, noBallRuns, freeHitOnNoBall, superOver, minOversForResult}` (Phase 5; missing = defaults 1, 1, true, false, null), `rules`, `venues[{name,address}]`, `participatingTeamIds[]`, `status` (`draft` | `upcoming` | `ongoing` | `completed` | `cancelled`), timestamps.
 - `participatingTeamIds` must all be `registered` `seasonTeams` of the tournament's season (checked in a transaction).
 - A tournament leaves `draft` only with 2 to `numberOfTeams` teams. It can change season only while a draft with no teams. Completed or cancelled tournaments are read-only.
 
@@ -146,3 +146,48 @@ Reads: lock document, application, season, matching players (collection-group ph
 
 ### Migration notes
 No existing data needs migrating. Seasons created in Phase 3 have no `registrationEnabled` and therefore stay closed until opened. The old Phase 1 rule for `seasons/{sid}/registrations/{rid}` is still present (deny) but unused: applications live in the top-level collection.
+
+
+## Content (Phase 5)
+All four are top-level collections, written only by `/api/admin/content/[kind]`. `status` is `draft` or `published`; the public sees published only (rules and queries). `publishedAt` is stamped on first publication and kept when unpublished and republished.
+- `news/{id}`: `title`, `excerpt`, `body` (plain text, never HTML), `category`, `coverImageUrl`, `status`, `publishedAt`, timestamps. No index needed (equality filter, sorted in memory).
+- `videos/{id}`: `title`, `description`, `youtubeId` (11 characters, never a URL), `matchId`, `status`, `publishedAt`. Same index.
+- `sponsors/{id}`: `name`, `tier` (title/gold/partner), `logoUrl`, `websiteUrl` (https only), `displayOrder`, `status`. (Phase 5 changed the rule from "everyone can read" to published-or-staff.)
+- `streams/{id}`: `title`, `youtubeId`, `matchId`, `isLive` (public while true). A match page shows the stream whose `matchId` equals it and `isLive` is true.
+
+## Matches and scoring (Phase 5)
+**Reason for the model:** matches are a TOP-LEVEL collection with `seasonId` and `tournamentId` fields (like `registrations`), not `seasons/{sid}/matches`, so the live page, a team's history and standings can query across seasons. The nested path proposed in Phase 1 was never written to, so nothing migrates.
+
+### `matches/{mid}` (public when `published`; contains no private data)
+`seasonId`, `tournamentId`, `matchNumber` (unique per tournament), `title`, `stageType` (`league` | `playoff`; only league matches count for the table), `stage`, `teamAId`, `teamBId`, `teamNames{teamId:name}` (copied when created or when teams change), `startsAt` (UTC ISO string; forms use Bangladesh time, UTC+6), `venue`, `ground`, `formatLabel` (display only: T8, T10, T12, T20, ODI or "N overs"), `rules` (a COPY of the tournament rules at creation: `oversPerInnings`, `playersPerSide`, `maxOversPerBowler`, `wideRuns`, `noBallRuns`, `freeHitOnNoBall`, `superOver`, `minOversForResult`), `officials{umpire1, umpire2, thirdUmpire, referee}`, `hasScorer`, `published`, `status` (`scheduled` | `live` | `innings_break` | `completed` | `abandoned` | `postponed` | `cancelled`), `statusReason`, `lineups{teamId:{xi[{id,name}], reserves[], captainId, wicketkeeperId}}`, `toss{winnerTeamId, decision, note}`, `battingFirstTeamId`, `live` (compact scoreboard, see below), `result`, `finalized`, timestamps, `schemaVersion`.
+- Status transitions: scheduled -> live | postponed | cancelled | abandoned; postponed -> scheduled (on reschedule) | cancelled; live <-> innings_break; live | innings_break -> completed (finalize) | abandoned. Completed, abandoned and cancelled are terminal (completed can only be reopened by `scoring:correct`).
+- `live`: `phase`, `inningsNumber`, `battingTeamId`, `runs`, `wickets`, `legalBalls`, `target`, `strikerId`, `nonStrikerId`, `bowlerId`, `thisOver[]`, `innings[{teamId, runs, wickets, legalBalls, isSuperOver}]`, `lastSeq`, `provisionalResult`. Rewritten on every ball.
+- `result`: `type` (`win_by_runs` | `win_by_wickets` | `super_over` | `tie` | `no_result` | `abandoned`), `winnerTeamId`, `margin`, `marginUnit`, `text`, `points{teamId:n}`, `stats{teamId:{runsScored, ballsFaced, runsConceded, ballsBowled}}`, `finalizedAt`, `note`. The table is rebuilt from these, so a finished season's table never changes when tournament settings are edited.
+
+### `matches/{mid}/private/config` (server-only)
+`scorerUid`, `scorerName`, `notes`. Kept out of the public document because Firestore rules are per document.
+
+### `matches/{mid}/balls/{seq}` (public, append-only; id = zero-padded sequence, e.g. `000014`)
+Two kinds:
+- `kind: "event"`: `seq`, `innings`, `event` (the validated scoring event: start_innings, select_bowler, delivery{extra, runs, boundary, noBallRunsFrom, wicket{type, playerOutId, fielderId, incomingBatterId, incomingAt, crossed}}, penalty, retire, end_innings), `label` (e.g. `4`, `W`, `Wd+1`), `overLabel` (e.g. `3.4`), `commentary` (generated text), `scorerUid`, `createdAt`.
+- `kind: "void"` (a correction record): `seq`, `voids` (the sequence it cancels), `commentary`, `scorerUid`, `createdAt`.
+Nothing is edited or deleted. The deterministic id means two writers can never create the same sequence number.
+
+### `matches/{mid}/snapshots/scorecard` (public, derived)
+The whole `ScoreState` (innings, batters, bowlers, extras, fall of wickets, partnerships, over summaries, free-hit flag, `phase`, `lastSeq`). Always reproducible: `replay(events) == scorecard`.
+
+### `matches/{mid}/commentary/{id}` (public)
+Manual notes: `afterSeq` (the last ball scored when written), `innings`, `overLabel`, `text`, `authorUid`, `createdAt`. A separate collection so adding commentary never competes with scoring for the same document.
+
+### `matches/{mid}/idempotency/{key}` (server-only)
+`seq`, `createdAt`. A repeated request key returns the first answer and writes nothing. Keys are 16 to 64 characters of `A-Za-z0-9_-`. These documents are small; they can be cleaned up after a match season.
+
+### Transactions
+Create, edit and reschedule, lineup, toss, start, every ball, undo, finalize and reopen each run in one transaction with all reads first. A ball reads: match, private config, idempotency key, scorecard; writes: ball, scorecard, match, key. Start also moves the tournament from `upcoming` to `ongoing`.
+
+### Required indexes (Phase 5)
+None. Match queries use equality filters (`published`, `seasonId`, `tournamentId`, `status in`) and are sorted in memory, bounded to 500 matches per query (far more than a village league plays). Ball ordering uses the automatic single-field index on `seq`.
+
+### Migration notes
+- Existing tournaments have no `scoringRules`; readers fill the defaults (wide 1, no-ball 1, free hit on, no super over, no minimum), so nothing needs migrating. Saving a tournament writes the field.
+- Sponsors created before Phase 5 (none exist) would need `status: "published"` to stay visible.

@@ -4,16 +4,15 @@
 |---|---|---|
 | 1 Foundation | Setup, design system, public layout + homepage, admin shell, Firebase modules, rules draft, docs | **Implemented and build-verified in Phase 2** |
 | 2 Auth and RBAC | Firebase Auth login, session cookie API, custom claims, user management, audit logs, rules tests per role | **Implemented. Build, typecheck, lint and 60 unit tests pass; emulator rules tests written but not run (see below)** |
-| 3 Core data | Seasons, tournaments, teams, players, squads, optional image links (no uploads), public league pages (**done, see below**). Still planned: public registration, news/videos/sponsors admin | **League management implemented. Typecheck, lint, 270 unit tests and production build pass; emulator and real-Firebase checks pending (see below)** |
+| 3 Core data | Seasons, tournaments, teams, players, squads, optional image links (no uploads), public league pages (**done, see below**). Public registration shipped in Phase 4 and news/videos/sponsors in Phase 5 | **League management implemented. Typecheck, lint, 270 unit tests and production build pass; emulator and real-Firebase checks pending (see below)** |
 | 4 Player registration | Public season-aware application form, application workflow and tracking, admin review, atomic approval into a permanent player + season participation, private photos, abuse protection (**see Phase 4 detail**) | **Implemented. Typecheck, lint, 402 unit tests and production build pass; emulator rules tests written but not run; real-Firebase and browser checks pending (see below)** |
-| 5 Matches | Fixtures, points table, match pages, YouTube stream embed | Planned |
-| 6 Live scoring | Scoring engine + tests, scorer console, live page, scorecards | Planned |
-| 7 Auction | Lots, transactional bidding, purses, live room (reads `seasonPlayers.auctionStatus`, approved player pool from Phase 4) | Planned |
-| 8 Stats and history | Career stats, season archive, leaderboards | Planned |
-| 9 Hardening | SEO, performance, accessibility audit, nonce CSP, load tests, HTTP status for streamed not-found pages | Planned |
-| Unscheduled | News, Videos, Sponsors, About, Settings (admin + public). Their pages are honest placeholders ("planned for a later release") | Not started |
+| 5 Match management and live scoring | News, videos, sponsors and YouTube streams (finished first, see below); match management, Playing XI, toss, ball-by-ball scoring engine, scorer console, live pages, scorecards, commentary, finalization, points table and net run rate (**see Phase 5 detail**) | **Implemented. Typecheck, lint, 655 unit/integration tests and the production build pass; Firestore rules emulator tests written but NOT run; real-Firebase and browser checks pending (see below)** |
+| 6 Auction | Lots, transactional bidding, purses, live room (reads `seasonPlayers.auctionStatus`, approved player pool from Phase 4) | Planned (not started) |
+| 7 Stats and history | Career stats, season archive, leaderboards | Planned |
+| 8 Hardening | SEO, performance, accessibility audit, nonce CSP, load tests, HTTP status for streamed not-found pages | Planned |
+| Unscheduled | Settings (admin). The page is an honest placeholder ("planned for a later release"). News, Videos, Sponsors, Streams and About were finished in Phase 5 | Settings not started |
 
-Numbering note: Phase 4 was originally "Matches". Player registration was brought forward, so Matches onward moved down one phase. Placeholder labels in the admin and public site were updated to match.
+Numbering note: Phase 4 was originally "Matches". Player registration was brought forward, and Phase 5 now covers what the earlier plan split into "Matches" and "Live scoring", so the Auction is Phase 6, Stats Phase 7 and Hardening Phase 8. Placeholder labels in the admin and public site match.
 
 ## Phase 1 detail
 - Implemented: public pages (non-Home pages are honest "Not built yet" placeholders), design system, admin shell.
@@ -50,3 +49,52 @@ The project has no Firebase Storage, so file uploads were removed and every imag
 - **Trade-off, stated plainly:** pictures live on third-party servers, so their owners can change or remove them and the hosts see who views them. See "Image links are a trust decision" in docs/SECURITY.md.
 - **Data:** nothing needs migrating (no uploads ever happened). Documents that still carry old `*Path` fields are ignored.
 
+
+## Phase 5 detail (match management, live scoring, standings)
+
+### Step 0: gaps in earlier phases that were finished first
+The audit found Phases 1 to 4 implemented, with these items still placeholders or sample data. They were completed before any match work:
+- **News, Videos, Sponsors and YouTube streams:** admin modules (`/admin/news`, `/videos`, `/sponsors`, `/streams`) with draft/publish, audit entries and per-kind permissions; public `/news`, `/news/[id]`, `/videos`, `/videos/[id]`; home page now shows real content (the "Sample data" badges for these sections are gone). Article text is plain text rendered as paragraphs (never HTML); YouTube links are reduced to an 11-character id; sponsor links must be `https`.
+- **About page:** now a real page that states only facts the system knows (no invented history).
+- **Not done:** Settings (admin) is still a placeholder. The sample auction summary on the home page remains sample data until Phase 6.
+
+### What was built
+- **Match management** (`/admin/matches`, `/create`, `/[id]`): create, edit, reschedule, change teams or scorer before the first ball, postpone, cancel, abandon, filters (season, tournament, team, status incl. "upcoming", date range), duplicate-fixture and team-clash prevention, per-match match number, officials, venue and ground, publication, internal notes. Scorers see only "My matches".
+- **Pre-match workflow:** Playing XI (exact size from the tournament, captain and keeper from the XI, only approved active players of that team's season squad, reserves up to 5), toss with automatic batting order, a readiness checklist and a confirmed start. Everything is locked at the first ball.
+- **Scoring engine** (`src/domain/scoring/`, pure TypeScript, no Firebase): all delivery types (runs 0 to 6 and custom, wide, no-ball with bat/bye/leg-bye runs, bye, leg-bye, penalty, wide + run), free hit, all dismissals with Laws-based validity per delivery type and bowler credit, retired hurt/out and timed out, strike rotation incl. over end, maidens, bowler over limits and no consecutive overs, partnerships, fall of wickets, extras, innings end (all out, overs, target, declared/time), target and required rate, results (by runs, by wickets, tie, no result, abandoned, super over), minimum-overs rule, net-run-rate inputs, commentary text.
+- **Event-sourced scoring API:** every ball is an append-only event; the scorecard and the compact scoreboard are derived and written in the same transaction; idempotency keys, an optimistic sequence check, and a rebuild-from-events verifier.
+- **Undo and correction:** undo appends a correction record that cancels the newest active event and rebuilds the scorecard by replaying all events. Nothing is deleted. Finalized matches are protected; an Admin or Super Admin must reopen them (audited, reason required).
+- **Scorer console** (`/admin/matches/[id]/scoring`): mobile-first, big buttons, start-innings and next-bowler pickers, extras dialogs, wicket dialog (type, fielder, next batter, end of the next ball), more actions (custom runs, penalty, retire, end innings), undo with reason, manual commentary, saving/confirmed indicators, **connection-loss handling by safe retry with the same key** (not an offline queue).
+- **Public pages:** `/matches` (live, upcoming, results, tournament filter), `/matches/[id]` match centre (live board, full scorecard, commentary, squads) with Firestore listeners and a polling fallback, `/live`, points table on the tournament page, home page with real live/upcoming/results, sitemap entries.
+- **Finalization and standings:** an administrator finalizes the computed result (or declares no result); points and NRR inputs are stored on the match; the table is rebuilt from finalized league results on the server.
+
+### Decisions to confirm
+1. **Cloud Functions are NOT used.** Trusted code stays in Route Handlers with the Admin SDK and Firestore transactions, as in every earlier phase, because Cloud Functions need the paid Blaze plan. The brief's "Cloud Functions or the existing trusted server-side architecture" allows this.
+2. **Matches are a top-level collection** (`matches/{id}` with `seasonId` and `tournamentId`), like `registrations`, so the live page, team history and standings can query across seasons. The Phase 1 nested path was never written, so nothing migrated.
+3. **Scorer permissions changed:** the scorer role no longer has `matches:manage` (nothing used it) and Admin gained `scoring:write`. Scoring still requires being the **assigned** scorer (Super Admin excepted), checked on every ball. New permissions: `scoring:correct` (Admin, Super Admin) and `commentary:write` (Super Admin, Admin, Scorer, Editor).
+4. **"Upcoming" is not a stored status.** It is a scheduled match that has not started, so there is one source of truth.
+5. **Over completion is automatic.** There is no manual "End over" button because it could create an invalid over; the console asks for the next bowler when six legal balls are done.
+6. **Tournament scoring rules** (wide and no-ball penalty, free hit, super over, minimum overs for a result) were added to the tournament and are copied onto each match when it is created, so editing a tournament later cannot change a match already played.
+7. **Abandoned and no-result matches** both count as played with the no-result points and add nothing to net run rate; cancelled and postponed matches are ignored.
+8. **Net run rate:** a side bowled out is charged its full quota of overs; super-over runs never count.
+
+### Verified here
+`tsc --noEmit`, `next lint`, `next build` (Google Fonts mocked: the sandbox has no access), and **655 tests in 26 files**, including: 70 scoring-engine scenarios (every extra, wicket, rotation and over rule, maidens, partnerships, over limits, chase, all-out, tie, super over, replay equals incremental state, purity), standings/NRR/commentary/feed tests, 35 service integration tests against the in-memory Firestore fake (creation, conflicts, XI validation, toss, start, scoring, **duplicate requests, stale scoreboard, two simultaneous scorers**, unassigned scorer and unauthorized roles, undo, finalize, reopen, commentary, public views and the points table built from a played match), and 76 route-authorization tests (every route x every role, anonymous, cross-origin, preview, forged fields, malformed ids, scoring-event validation).
+
+### NOT verified (needs your environment)
+1. **`npm run test:rules`:** the emulator could not be downloaded in the authoring sandbox. The updated rules and their tests (`matches (Phase 5)` and sponsors in `tests/rules/firestore.rules.test.ts`) are written but **have not been run**.
+2. Anything against a real Firebase project: deploying the new rules and indexes, real transaction contention, real-time listeners and App Check.
+3. Looking at the console and public pages in a browser on a phone, tablet and desktop. They were written to the design system but not viewed.
+4. Load behaviour with many viewers.
+
+Because items 1 and 2 are open, Phase 5 is marked implemented rather than "production-verified". Phase 6 (Auction) has not been started.
+
+### Known limitations
+- No offline scoring. A lost connection is handled by retrying the same request safely; nothing is queued while the browser is offline.
+- The bowler can only change between overs (no mid-over injury replacement); a retired-hurt batter cannot return; there is no "edit an old ball": undo back to it and re-enter the later balls.
+- One super over only: if it is also tied, the match is a tie.
+- No DLS. A rain-shortened result uses "end innings" plus the minimum-overs rule or "no result".
+- Group-stage tables are combined for the whole tournament (matches carry a stage name, but separate group tables are not built).
+- Undo replays the whole match (one read per event, up to a few hundred). It is rare, so this is accepted.
+- Team names are copied onto a match when it is created or its teams change; renaming a team later does not rewrite old matches.
+- Public live data can be about 5 s stale on the polling fallback; listeners are near-instant.

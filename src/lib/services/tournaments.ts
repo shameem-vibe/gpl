@@ -18,7 +18,7 @@ import type { Season } from "@/types/league";
 
 const EDITABLE = [
   "name", "description", "format", "formatConfig", "numberOfTeams", "oversPerInnings", "playersPerSide", "maxOversPerBowler",
-  "pointsForWin", "pointsForTie", "pointsForNoResult", "pointsForLoss", "rules", "venues", "seasonId", "logoUrl",
+  "pointsForWin", "pointsForTie", "pointsForNoResult", "pointsForLoss", "scoringRules", "rules", "venues", "seasonId", "logoUrl",
 ] as const;
 
 function assertSeasonOpen(season: Season | null): Season {

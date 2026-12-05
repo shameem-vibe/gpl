@@ -43,12 +43,23 @@ The Phase 2 brief asks that the public can "submit permitted registration reques
 - **Authorization.** `registrations:review` (Admin, Super Admin) for every admin registration route; Scorer, Editor and Auction Manager have no registration access (they read league data through `league:read`, which never includes private registration or contact details). The season on/off switch needs `seasons:manage`. Tested for every new route and role, anonymous, cross-origin, preview mode and unknown fields.
 - **Audit.** Submission, reply, every status change, approval, player created or linked, notes and the season switch. Entries carry the reference and ids only: no name, phone, address, date of birth or note text. Public submissions are attributed to the actor `public`.
 
+## Implemented in Phase 5 (matches, live scoring, content)
+- **Authorization on the server, per operation.** Every match route checks origin, then permission, then validates the body with a strict Zod schema (unknown fields are refused, numbers are bounded, scoring events are a discriminated union). The permission map: create/edit/XI/toss/finalize `matches:manage` (Admin, Super Admin); score and undo `scoring:write` AND being the assigned scorer (Super Admin excepted); reopen and correcting any match `scoring:correct` (Admin, Super Admin); commentary `commentary:write` (scorers only on their own match); start `scoring:write` and then `matches:manage` or assignment. Content: news/videos `content:manage`, sponsors `sponsors:manage`, streams `streams:manage`. Tested for every route x every role, anonymous, cross-origin, preview and forged fields.
+- **Scorers cannot touch unassigned matches or administer anything.** The scorer role lost `matches:manage`. The scorer console page re-checks assignment; the API re-checks on every ball.
+- **No trust in the client:** the server re-applies every event to its own stored state with the pure engine (the browser's copy is only a convenience), validates eligibility (only the Playing XI and the right squad can bat, bowl or field), and rejects impossible cricket (for example a catch off a no-ball, a free-hit bowled, a bowler bowling twice in a row).
+- **Duplicates and races:** idempotency keys (a repeat returns the first answer and writes nothing), an optimistic sequence check, and transactions that read the scorecard so simultaneous scorers cannot both win. Tested, including two simultaneous submissions.
+- **History cannot be silently changed:** ball events are append-only (rules deny every client write; the service never updates or deletes a ball); undo adds a correction record; finalized matches are read-only until reopened by an administrator; undo, finalize, reopen, status changes, lineup, toss, start and scorer assignment are audited with actor, role, target and reason.
+- **Data exposure:** the match document contains only public fields. The assigned scorer and internal notes are in `matches/{id}/private/config` and idempotency keys in `matches/{id}/idempotency`; both are unlisted in the rules (denied to everyone, including Super Admin in the browser). Unpublished matches are staff-only. A match can only be started once published and cannot be unpublished afterwards, which is why its scoring subcollections can be public without a per-read lookup.
+- **Standings are server-calculated** from finalized results stored on matches; nothing the browser sends is trusted, and live scores never affect the table.
+- **Public polling route** (`/api/public/matches/[id]/live`): GET only, published matches only, whitelisted fields, in-memory rate limit per IP and a 5 s CDN cache.
+- **Content:** news text is plain text (no HTML, so no stored XSS); YouTube links are reduced to a validated 11-character id and embedded with `youtube-nocookie.com`; sponsor and image links must be https (no `javascript:` or `data:`) and open with `rel="noopener noreferrer sponsored"`; draft content is staff-only in the rules; sponsors changed from public-to-everyone to published-or-staff.
+- **Rules:** `firebase/firestore.rules` now covers `matches` and its subcollections (all writes denied). Rules tests for these are written; **they have not been run** (see below).
+
 ## Planned (by phase)
 - P2 follow-ups: shared rate-limit store; MFA for Super Admins (Firebase Auth multi-factor requires Identity Platform, check pricing).
 - P3 remaining (registration/news/sponsors): public registration endpoint with Zod, honeypot + Turnstile, per-IP limits, HTML sanitisation for news. (League data and image uploads shipped in Phase 3; uploads use Firebase Storage, not Cloudinary.)
-- P5: scoring events validated server-side, idempotency keys, optimistic version checks.
 - P6: bids in Firestore transactions (lot status, min increment, purse, squad limit, audit entry).
-- P8: nonce-based CSP (remove `unsafe-inline`), dependency audit, load and abuse tests.
+- P8 (Hardening): nonce-based CSP (remove `unsafe-inline`), dependency audit, load and abuse tests.
 
 ## Known limitations
 - App Check enforcement is configured in the Firebase console after the site key exists.
@@ -69,3 +80,10 @@ The Phase 2 brief asks that the public can "submit permitted registration reques
 - **Privacy text.** The consent text in `src/lib/constants/registration.ts` is a plain-language draft, not legal advice; have it reviewed, especially for under-18 applicants. Decide how long rejected applications (and their data) are kept and say so in the privacy policy.
 - **Applicants cannot correct their own submission** beyond replying to an information request; corrections are made by administrators on the player profile after approval.
 - Registered data cannot be exported or erased by the applicant through the site; handle such requests manually.
+- **Phase 5 emulator tests are written but were NOT executed** (`tests/rules/firestore.rules.test.ts`, section "matches (Phase 5)" and the sponsors cases): the sandbox cannot download the Firestore emulator. Run `npm run test:rules` before relying on the match rules.
+- **Real-time delivery and transaction contention were tested against an in-memory fake**, which models conflict-and-retry but not the real server, listeners, quotas or latency.
+- **Public scoring data is readable by anyone who knows a match id** (that is the point of a public scorecard). Ball documents contain the scorer's uid, an opaque identifier that grants nothing.
+- **A scorer's account is the credential.** Anyone who can sign in as the assigned scorer can score that match. Use strong passwords; deactivating the account (Users and Roles) stops scoring immediately because every request re-reads the session. There is no second factor yet.
+- **Undo is allowed without a second person** for the assigned scorer (reason required, audited). A malicious scorer can therefore change a live score. The audit log records it, and an Admin can inspect and reverse it (`verify` and undo), but nothing prevents it technically.
+- **Idempotency documents accumulate** (one small document per scoring request). They are harmless; delete them after the season if desired.
+- **Team names on matches are snapshots** and do not follow later renames.

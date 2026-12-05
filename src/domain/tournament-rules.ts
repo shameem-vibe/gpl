@@ -57,10 +57,11 @@ export function validateFormatConfig(format: TournamentFormat, c: TournamentForm
 /** Whole-tournament settings check used by the Zod schema (create) and by the service on the merged result (update). */
 export function validateTournamentSettings(t: {
   format: TournamentFormat; formatConfig: TournamentFormatConfig; numberOfTeams: number;
-  oversPerInnings: number; maxOversPerBowler: number | null;
+  oversPerInnings: number; maxOversPerBowler: number | null; scoringRules?: { minOversForResult: number | null };
 }): string | null {
   const fmt = validateFormatConfig(t.format, t.formatConfig, t.numberOfTeams);
   if (fmt) return fmt;
   if (t.maxOversPerBowler !== null && t.maxOversPerBowler > t.oversPerInnings) return "A bowler's over limit cannot exceed the overs per innings.";
+  if (t.scoringRules?.minOversForResult != null && t.scoringRules.minOversForResult > t.oversPerInnings) return "The minimum overs for a result cannot exceed the overs per innings.";
   return null;
 }

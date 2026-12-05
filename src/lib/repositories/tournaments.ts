@@ -4,7 +4,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { paths } from "@/lib/firebase/paths";
 import { iso, oneOf, str, strOrNull } from "@/lib/repositories/shared";
 import { normalizeFormatConfig } from "@/domain/tournament-rules";
-import { TOURNAMENT_FORMATS, TOURNAMENT_STATUSES, type Tournament, type TournamentStatus, type Venue } from "@/types/league";
+import { DEFAULT_SCORING_RULES, TOURNAMENT_FORMATS, TOURNAMENT_STATUSES, type Tournament, type TournamentStatus, type Venue } from "@/types/league";
 
 export const tournamentsCol = () => adminDb().collection(paths.tournaments);
 export const tournamentRef = (id: string) => tournamentsCol().doc(id);
@@ -34,6 +34,13 @@ export function toTournament(d: DocumentSnapshot<DocumentData>): Tournament | nu
     pointsForTie: num(x.pointsForTie, 1),
     pointsForNoResult: num(x.pointsForNoResult, 1),
     pointsForLoss: num(x.pointsForLoss, 0),
+    scoringRules: {
+      wideRuns: num(x.scoringRules?.wideRuns, DEFAULT_SCORING_RULES.wideRuns),
+      noBallRuns: num(x.scoringRules?.noBallRuns, DEFAULT_SCORING_RULES.noBallRuns),
+      freeHitOnNoBall: typeof x.scoringRules?.freeHitOnNoBall === "boolean" ? x.scoringRules.freeHitOnNoBall : DEFAULT_SCORING_RULES.freeHitOnNoBall,
+      superOver: x.scoringRules?.superOver === true,
+      minOversForResult: typeof x.scoringRules?.minOversForResult === "number" ? x.scoringRules.minOversForResult : null,
+    },
     rules: str(x.rules),
     venues,
     participatingTeamIds: Array.isArray(x.participatingTeamIds) ? x.participatingTeamIds.filter((i: unknown): i is string => typeof i === "string") : [],

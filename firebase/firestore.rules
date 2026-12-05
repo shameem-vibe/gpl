@@ -20,17 +20,23 @@ service cloud.firestore {
       allow write: if false;                                   // role/active are server-managed
     }
 
+    // ---- Matches (Phase 5) ----
+    // Top-level collection with seasonId/tournamentId fields. The match document holds ONLY public fields: the assigned
+    // scorer's uid and internal notes live in matches/{mid}/private/config (unlisted -> denied). Unpublished matches are staff-only.
+    // The scoring subcollections are public because a match can only be started (and so only has balls) once it is published,
+    // and a started match cannot be unpublished. idempotency/* and private/* are unlisted -> denied. ALL writes are server-only.
+    match /matches/{mid} {
+      allow read: if resource.data.published == true || isStaff();
+      allow write: if false;
+      match /balls/{id}       { allow read: if true; allow write: if false; }
+      match /snapshots/{id}   { allow read: if true; allow write: if false; }
+      match /commentary/{id}  { allow read: if true; allow write: if false; }
+    }
+
     // ---- Public reference data ----
     match /seasons/{sid} {
       allow read: if true;
       allow write: if false;
-
-      match /matches/{mid} {
-        allow read: if true;   // includes liveState: the only document the Live page listens to
-        allow write: if false;
-        match /balls/{ballId} { allow read: if true; allow write: if false; }
-        // matches/{mid}/private/* is intentionally unlisted -> denied (scorer working state, idempotency keys)
-      }
 
       // (Phase 1 proposed seasons/{sid}/squads here. Squads are now seasonPlayers/seasonTeams, so that unused rule was removed.)
 
@@ -66,7 +72,7 @@ service cloud.firestore {
     match /news/{id}       { allow read: if isPublished() || isStaff(); allow write: if false; }
     match /videos/{id}     { allow read: if isPublished() || isStaff(); allow write: if false; }
     match /pages/{id}      { allow read: if isPublished() || isStaff(); allow write: if false; }
-    match /sponsors/{id}   { allow read: if true; allow write: if false; }
+    match /sponsors/{id}   { allow read: if isPublished() || isStaff(); allow write: if false; }
     match /streams/{id}    { allow read: if true; allow write: if false; }
 
     // ---- Settings: public/private split so private config cannot leak ----

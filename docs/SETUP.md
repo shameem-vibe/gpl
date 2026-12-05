@@ -25,3 +25,11 @@ Cloudflare Turnstile is used by the public registration form (not built yet); ke
 4. **Firebase App Check (recommended):** register a reCAPTCHA v3 key in App Check, set `NEXT_PUBLIC_APPCHECK_SITE_KEY`, deploy, confirm the site works, THEN set `REGISTRATION_REQUIRE_APPCHECK=true`. Turn it on only after checking in the App Check console that your site is sending valid tokens, otherwise real applicants are refused.
 5. **Open registration:** Admin -> Seasons -> a season -> Player registration -> Open registration. Both the switch and the season's registration dates must allow it.
 6. **Photographs are optional links** typed into the form; nothing is uploaded, so registration works on the free Spark plan with no Storage bucket. Applicants should use a direct link that opens the picture itself.
+
+## Phase 5 (matches, live scoring, news, videos, sponsors, streams)
+1. **Deploy rules and indexes** (`npx firebase-tools deploy --only firestore`). The rules now cover the top-level `matches` collection and its `balls`, `snapshots` and `commentary` subcollections, and sponsors are published-only. Match queries need **no new index**. The unused `matches (status, startsAt)` index from Phase 1 is removed from the file (the CLI may ask whether to delete indexes that are in the console but not in the file; answering Yes for that one is correct, or just leave it).
+2. **Client Firebase config** (`NEXT_PUBLIC_FIREBASE_*`) enables instant live updates in the browser. Without it the match page still works by polling every 15 seconds.
+3. **Set up a match:** Tournaments (set overs and scoring rules; status Upcoming with teams) -> Matches -> New match -> assign a scorer (an active Scorer, Admin or Super Admin account) -> Playing XI for both teams (squads must be built first) -> Toss -> Published -> Start match. The scorer opens **Matches -> My matches -> Open scoring console**.
+4. **Finish a match:** when both innings are complete an Admin opens the match and chooses **Finalize result**. Points and the table update at once. Use **Reopen for correction** (Admin or Super Admin) if a mistake is found later.
+5. **Streams:** Live streams -> New stream -> paste the YouTube link, pick the match and switch it to Live; it appears on that match page while the match is in play.
+6. Run `npm run test:rules` (needs Java and the emulator download) to check the new rules.

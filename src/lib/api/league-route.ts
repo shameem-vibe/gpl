@@ -28,3 +28,20 @@ export function leagueMutation(
 }
 
 export const param = (v: string) => idSchema.parse(v);
+
+/**
+ * Same checks as leagueMutation but WITHOUT cache invalidation. Used for per-ball scoring, undo and commentary: live data
+ * reaches viewers through listeners and short polling, so invalidating cached pages on every ball would only cost reads.
+ */
+export function liveMutation(
+  req: Request, permission: Permission,
+  run: (actor: AdminUser, body: unknown) => Promise<unknown>,
+  status: 200 | 201 = 200,
+): Promise<Response> {
+  return handle(async () => {
+    assertSameOrigin(req);
+    const actor = await requirePermission(permission);
+    const result = await run(actor, await readJson(req));
+    return ok(result ?? { ok: true }, { status });
+  });
+}

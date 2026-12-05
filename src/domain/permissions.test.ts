@@ -28,9 +28,9 @@ describe("permissions", () => {
 
   // Full matrix, so any change to a role is a deliberate, visible test edit.
   const expected: Record<Exclude<Role, "superAdmin">, Permission[]> = {
-    admin: ["dashboard:view", "league:read", "seasons:manage", "tournaments:manage", "matches:manage", "teams:manage", "players:manage", "registrations:review", "content:manage", "streams:manage", "sponsors:manage"],
-    scorer: ["dashboard:view", "league:read", "matches:manage", "scoring:write"],
-    editor: ["dashboard:view", "league:read", "content:manage", "streams:manage", "sponsors:manage"],
+    admin: ["dashboard:view", "league:read", "seasons:manage", "tournaments:manage", "matches:manage", "scoring:write", "scoring:correct", "commentary:write", "teams:manage", "players:manage", "registrations:review", "content:manage", "streams:manage", "sponsors:manage"],
+    scorer: ["dashboard:view", "league:read", "scoring:write", "commentary:write"],
+    editor: ["dashboard:view", "league:read", "content:manage", "streams:manage", "sponsors:manage", "commentary:write"],
     auctionManager: ["dashboard:view", "league:read", "auction:manage", "auction:bid"],
   };
   for (const [role, perms] of Object.entries(expected) as [keyof typeof expected, Permission[]][]) {
@@ -38,6 +38,12 @@ describe("permissions", () => {
       expect([...ROLE_PERMISSIONS[role]].sort()).toEqual([...perms].sort());
     });
   }
+  it("scorers cannot create, edit or finalize matches, and only admins can correct finalized scores", () => {
+    expect(can("scorer", "matches:manage")).toBe(false);
+    for (const r of ROLES) expect(can(r, "scoring:correct")).toBe(r === "superAdmin" || r === "admin");
+    expect(can("editor", "commentary:write")).toBe(true);
+    expect(can("auctionManager", "commentary:write")).toBe(false);
+  });
   it("editor cannot touch scores or the auction; scorer cannot touch content", () => {
     expect(can("editor", "scoring:write")).toBe(false);
     expect(can("editor", "auction:manage")).toBe(false);

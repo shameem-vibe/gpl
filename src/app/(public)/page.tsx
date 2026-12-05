@@ -1,7 +1,7 @@
 import { Hero } from "@/components/public/hero";
 import { SeasonStrip } from "@/components/public/season-strip";
 import { LiveMatch } from "@/components/public/live-match";
-import { MatchRow } from "@/components/public/match-row";
+import { MatchCard } from "@/components/public/match/match-card";
 import { PlayerList, TeamGrid } from "@/components/public/teams-players";
 import { AuctionBanner } from "@/components/public/auction-banner";
 import { NewsList, SponsorStrip, VideoGrid } from "@/components/public/media-news-sponsors";
@@ -31,12 +31,12 @@ export default async function HomePage() {
         <div className="container grid gap-10 py-12 md:py-16 lg:grid-cols-2">
           <div>
             <div className="mb-5 flex items-center justify-between"><h2 className="text-4xl">Upcoming matches</h2><Link href="/matches" className="text-sm font-medium text-gold hover:underline">All fixtures</Link></div>
-            {data.upcoming.length ? <div className="grid gap-3">{data.upcoming.map((m) => <MatchRow key={m.id} match={m} />)}</div>
+            {data.upcoming.length ? <div className="grid gap-3">{data.upcoming.map((m) => <MatchCard key={m.match.id} item={m} />)}</div>
               : <EmptyState icon={CalendarX} title="No fixtures yet" description="The match schedule will be published soon." />}
           </div>
           <div>
             <div className="mb-5 flex items-center justify-between"><h2 className="text-4xl">Recent results</h2><Link href="/matches?tab=results" className="text-sm font-medium text-gold hover:underline">All results</Link></div>
-            {data.results.length ? <div className="grid gap-3">{data.results.map((m) => <MatchRow key={m.id} match={m} />)}</div>
+            {data.results.length ? <div className="grid gap-3">{data.results.map((m) => <MatchCard key={m.match.id} item={m} />)}</div>
               : <EmptyState icon={CalendarX} title="No results yet" description="Results appear after the first match is completed." />}
           </div>
         </div>

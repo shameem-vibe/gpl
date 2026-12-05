@@ -6,7 +6,7 @@ import { SITE } from "@/lib/constants/site";
 import type { HomeData } from "@/lib/repositories/home";
 
 export function Hero({ data }: { data: HomeData }) {
-  const featured = data.live ?? data.upcoming[0] ?? null;
+  const featured = data.live?.match ?? data.upcoming[0]?.match ?? null;
   return (
     <section className="stripes relative overflow-hidden border-b border-chalk/10 bg-gradient-to-b from-pitch-800 to-pitch-900">
       {/* pitch outline: one quiet graphic device */}
@@ -32,7 +32,7 @@ export function Hero({ data }: { data: HomeData }) {
             <Button asChild size="lg" variant="ghost"><Link href="/matches"><CalendarDays className="h-5 w-5" aria-hidden />Fixtures</Link></Button>
           </div>
         </div>
-        {featured ? <Scoreboard match={featured} sample={data.sample.matches} /> : null}
+        {featured ? <Scoreboard match={featured} /> : null}
       </div>
     </section>
   );

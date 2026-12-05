@@ -3,9 +3,21 @@ export const paths = {
   users: "users",
   seasons: "seasons",
   season: (sid: string) => `seasons/${sid}`,
-  matches: (sid: string) => `seasons/${sid}/matches`,
-  match: (sid: string, mid: string) => `seasons/${sid}/matches/${mid}`,
-  balls: (sid: string, mid: string) => `seasons/${sid}/matches/${mid}/balls`,
+  /**
+   * Phase 5: matches are a TOP-LEVEL collection with a `seasonId` field (like `registrations`), so the live page, team
+   * history and standings can query across seasons. The Phase 1 nested path was never written, so nothing migrates.
+   */
+  matches: "matches",
+  /** Append-only scoring events and corrections. Document id = zero-padded sequence number. Public read. */
+  matchBalls: (mid: string) => `matches/${mid}/balls`,
+  /** Derived state (scorecard). Public read. */
+  matchSnapshots: (mid: string) => `matches/${mid}/snapshots`,
+  /** Manual commentary. Public read. */
+  matchCommentary: (mid: string) => `matches/${mid}/commentary`,
+  /** Scorer assignment, internal notes. Server-only. */
+  matchPrivate: (mid: string) => `matches/${mid}/private`,
+  /** Idempotency keys of scoring requests. Server-only. */
+  matchKeys: (mid: string) => `matches/${mid}/idempotency`,
   auctions: (sid: string) => `seasons/${sid}/auctions`,
   lots: (sid: string, aid: string) => `seasons/${sid}/auctions/${aid}/lots`,
   tournaments: "tournaments",

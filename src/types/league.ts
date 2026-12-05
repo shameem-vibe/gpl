@@ -56,6 +56,18 @@ export interface TournamentFormatConfig {
 
 export interface Venue { name: string; address: string }
 
+/** Ball-by-ball rules that differ between tournaments. Copied onto each match when it is created. */
+export interface TournamentScoringRules {
+  wideRuns: number;
+  noBallRuns: number;
+  freeHitOnNoBall: boolean;
+  /** A tied match is decided by a one-over eliminator. */
+  superOver: boolean;
+  /** An innings that stops short of this many overs (not all out, not chased down) makes the match "no result". */
+  minOversForResult: number | null;
+}
+export const DEFAULT_SCORING_RULES: TournamentScoringRules = { wideRuns: 1, noBallRuns: 1, freeHitOnNoBall: true, superOver: false, minOversForResult: null };
+
 export interface Tournament {
   id: string;
   seasonId: string;
@@ -72,6 +84,7 @@ export interface Tournament {
   pointsForTie: number;
   pointsForNoResult: number;
   pointsForLoss: number;
+  scoringRules: TournamentScoringRules;
   rules: string;
   venues: Venue[];
   participatingTeamIds: string[];

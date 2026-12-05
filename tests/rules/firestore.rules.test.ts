@@ -19,10 +19,17 @@ beforeEach(async () => {
     await setDoc(doc(db, "news/pub"), { status: "published", title: "Public" });
     await setDoc(doc(db, "news/draft"), { status: "draft", title: "Draft" });
     await setDoc(doc(db, "seasons/s1/registrations/r1"), { phone: "01700000000" });
-    await setDoc(doc(db, "seasons/s1/matches/m1/private/state"), { key: "secret" });
+    await setDoc(doc(db, "matches/m1/private/config"), { key: "secret" });
     await setDoc(doc(db, "players/p1/private/profile"), { phone: "01700000000" });
     await setDoc(doc(db, "settings/private"), { secret: true });
-    await setDoc(doc(db, "seasons/s1/matches/m1"), { status: "live" });
+    await setDoc(doc(db, "matches/m1"), { status: "live", published: true });
+    await setDoc(doc(db, "matches/m2"), { status: "scheduled", published: false });
+    await setDoc(doc(db, "matches/m1/balls/000001"), { seq: 1, kind: "event" });
+    await setDoc(doc(db, "matches/m1/snapshots/scorecard"), { phase: "in_play" });
+    await setDoc(doc(db, "matches/m1/commentary/c1"), { text: "hello" });
+    await setDoc(doc(db, "matches/m1/idempotency/k1"), { seq: 1 });
+    await setDoc(doc(db, "sponsors/s-pub"), { status: "published", name: "Acme" });
+    await setDoc(doc(db, "sponsors/s-draft"), { status: "draft", name: "Hidden" });
     await setDoc(doc(db, "users/u1"), { role: "scorer", active: true });
     await setDoc(doc(db, "users/u2"), { role: "editor", active: true });
     await setDoc(doc(db, "auditLogs/a1"), { action: "x" });
@@ -43,7 +50,37 @@ describe("public reads", () => {
     await assertFails(getDoc(doc(as("x"), "news/draft")));
     await assertFails(getDoc(doc(as("x", "owner"), "news/draft")));
   });
-  it("allows the public to read match state", async () => { await assertSucceeds(getDoc(doc(anon(), "seasons/s1/matches/m1"))); });
+  it("allows the public to read match state", async () => { await assertSucceeds(getDoc(doc(anon(), "matches/m1"))); });
+});
+
+describe("matches (Phase 5)", () => {
+  it("lets the public read published matches and their scoring data, but not unpublished matches", async () => {
+    await assertSucceeds(getDoc(doc(anon(), "matches/m1")));
+    await assertSucceeds(getDoc(doc(anon(), "matches/m1/balls/000001")));
+    await assertSucceeds(getDoc(doc(anon(), "matches/m1/snapshots/scorecard")));
+    await assertSucceeds(getDoc(doc(anon(), "matches/m1/commentary/c1")));
+    await assertFails(getDoc(doc(anon(), "matches/m2")));
+    await assertSucceeds(getDoc(doc(as("e1", "editor"), "matches/m2")));
+  });
+  it("hides scorer assignment, notes and idempotency keys from everyone, even super admin", async () => {
+    for (const ctx of [anon(), as("a", "superAdmin")]) {
+      await assertFails(getDoc(doc(ctx, "matches/m1/private/config")));
+      await assertFails(getDoc(doc(ctx, "matches/m1/idempotency/k1")));
+    }
+  });
+  it("denies every client write to matches and scoring data, including the assigned scorer", async () => {
+    const scorer = as("u1", "scorer");
+    await assertFails(setDoc(doc(scorer, "matches/m1/balls/000002"), { seq: 2 }));
+    await assertFails(setDoc(doc(scorer, "matches/m1/snapshots/scorecard"), { phase: "ended" }));
+    await assertFails(updateDoc(doc(scorer, "matches/m1"), { finalized: true }));
+    await assertFails(setDoc(doc(scorer, "matches/m1/commentary/c2"), { text: "x" }));
+    await assertFails(deleteDoc(doc(as("a", "superAdmin"), "matches/m1/balls/000001")));
+  });
+  it("shows only published sponsors to the public", async () => {
+    await assertSucceeds(getDoc(doc(anon(), "sponsors/s-pub")));
+    await assertFails(getDoc(doc(anon(), "sponsors/s-draft")));
+    await assertSucceeds(getDoc(doc(as("e1", "editor"), "sponsors/s-draft")));
+  });
 });
 
 describe("private data", () => {
@@ -53,7 +90,7 @@ describe("private data", () => {
   });
   it("denies scorer state, player private profile and private settings", async () => {
     for (const ctx of [anon(), as("a", "superAdmin")]) {
-      await assertFails(getDoc(doc(ctx, "seasons/s1/matches/m1/private/state")));
+      await assertFails(getDoc(doc(ctx, "matches/m1/private/config")));
       await assertFails(getDoc(doc(ctx, "players/p1/private/profile")));
       await assertFails(getDoc(doc(ctx, "settings/private")));
     }
@@ -83,7 +120,7 @@ describe("writes", () => {
   it("denies every client write, for every role and anonymous", async () => {
     for (const ctx of [anon(), ...ROLES.map((r) => as("a", r))]) {
       await assertFails(setDoc(doc(ctx, "news/x"), { status: "published" }));
-      await assertFails(setDoc(doc(ctx, "seasons/s1/matches/m1"), { status: "completed" }));
+      await assertFails(setDoc(doc(ctx, "matches/m1"), { status: "completed" }));
       await assertFails(setDoc(doc(ctx, "seasons/s1/registrations/new"), { phone: "x" }));
     }
   });
