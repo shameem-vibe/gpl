@@ -7,6 +7,7 @@ import { HttpError } from "@/lib/auth/guard";
 import type { AdminUser } from "@/lib/auth/session";
 import { adminDb, serverTimestamp } from "@/lib/firebase/admin";
 import { seasonPlayerRef, seasonPlayersCol, toSeasonPlayer } from "@/lib/repositories/players";
+import { auctionsCol, toAuction } from "@/lib/repositories/auctions";
 import { seasonRef, toSeason } from "@/lib/repositories/seasons";
 import { seasonTeamRef, toSeasonTeam } from "@/lib/repositories/teams";
 import { toTournament, tournamentsCol } from "@/lib/repositories/tournaments";
@@ -42,6 +43,11 @@ export async function applySquadChange(actor: AdminUser, seasonId: string, chang
     const snaps = wanted.length ? await tx.getAll(...wanted.map((t) => seasonTeamRef(seasonTeamId(seasonId, t)))) : [];
     const teams = new Map<string, SeasonTeam | null>();
     snaps.forEach((s, i) => { const t = wanted[i]; if (t) teams.set(t, toSeasonTeam(s)); });
+
+    // A running auction owns the squads of its teams: manual edits would make its squad counts and bid limits stale.
+    const running = (await tx.get(auctionsCol().where("seasonId", "==", seasonId))).docs.map(toAuction)
+      .filter((x) => x && (x.status === "live" || x.status === "paused") && x.teams.some((t) => wanted.includes(t.teamId)));
+    if (running.length) throw new HttpError(409, `A player auction ("${running[0]?.name}") is running for this team. Squads are locked until it is completed.`);
 
     const targetTeamId = change.action === "add" ? change.teamId : change.action === "transfer" ? change.toTeamId : null;
     let taken: number[] = [];

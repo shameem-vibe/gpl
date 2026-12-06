@@ -55,6 +55,14 @@ const ALL: Role[] = ["superAdmin", "admin", "scorer", "editor", "auctionManager"
 
 beforeEach(() => { vi.clearAllMocks(); h.calls.length = 0; });
 
+describe("match API: create accepts the exact body the browser sends", () => {
+  it("a transformed (ISO with milliseconds) start time is not rejected", async () => {
+    as("admin");
+    const res = await create.POST(req("POST", { tournamentId: "cup", teamAId: "a", teamBId: "b", startsAt: "2026-12-05T03:00:00.000Z", venue: "Ground" }));
+    expect(res.status).toBe(201);
+  });
+});
+
 describe("match API: role matrix", () => {
   for (const r of ROUTES) {
     for (const role of ALL) {

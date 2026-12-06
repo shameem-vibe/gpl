@@ -1,5 +1,5 @@
 "use client";
-import Image from "next/image";
+import { RemoteImage } from "@/components/shared/remote-image";
 import { Gavel, Wifi, WifiOff } from "lucide-react";
 import { useMemo } from "react";
 import { Badge, LiveBadge } from "@/components/ui/badge";
@@ -45,7 +45,8 @@ export function AuctionView({ initial }: { initial: PublicAuction }) {
         {cur ? (
           <div className="grid gap-6 p-6 md:grid-cols-[15rem_1fr] md:p-10">
             <div className="relative mx-auto aspect-[3/4] w-52 overflow-hidden rounded-lg bg-pitch-700 md:w-full">
-              {cur.player.imageUrl ? <Image src={cur.player.imageUrl} alt={cur.player.name} fill sizes="240px" className="object-cover" priority /> : <span aria-hidden className="flex h-full items-center justify-center font-display text-8xl text-gold">{initials(cur.player.name)}</span>}
+              <RemoteImage src={cur.player.imageUrl} alt={cur.player.name} width={480} height={640} className="h-full w-full object-cover" priority
+                fallback={<span aria-hidden className="flex h-full items-center justify-center font-display text-8xl text-gold">{initials(cur.player.name)}</span>} />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">{cur.phase === "bidding" ? <LiveBadge /> : <Badge variant="gold">Up next</Badge>}<Badge>{CATEGORY_LABELS[cur.player.category]}</Badge></div>

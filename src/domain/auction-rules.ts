@@ -158,15 +158,23 @@ export const BID_KEY_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
 // ---------- pool eligibility ----------
 export interface PoolCandidate {
+  /** Does a season participation record already exist? If not, it is created automatically when the player joins the pool. */
   enrolled: boolean; registrationStatus: string; participationStatus: string; teamId: string | null;
   auctionStatus: string; playerStatus: string | null; alreadyInThisPool: boolean; inOtherActiveAuction: boolean; category: AuctionCategory;
 }
-/** Why a season player cannot be added to the pool, or null when they can. */
+/**
+ * Why a player cannot be added to the pool, or null when they can. Any ACTIVE player in the player list may be pooled by an
+ * administrator: nobody registers for a particular auction. A season record is created for them automatically. Only an
+ * existing record that says otherwise (rejected, pending, withdrawn from the season) blocks, because that is a decision
+ * somebody made on the Registrations or Players screen and the auction must not silently override it.
+ */
 export function poolIneligibility(c: PoolCandidate, rules: AuctionRules): string | null {
-  if (!c.enrolled) return "Not enrolled in this season.";
-  if (c.registrationStatus !== "approved") return "Registration is not approved.";
-  if (c.participationStatus !== "active") return "Withdrawn from the season.";
   if (c.playerStatus !== "active") return "Player profile is not active.";
+  if (c.enrolled) {
+    if (c.registrationStatus === "rejected") return "Season registration was rejected.";
+    if (c.registrationStatus === "pending") return "Season registration is still pending. Approve it first.";
+    if (c.participationStatus !== "active") return "Withdrawn from the season.";
+  }
   if (c.teamId) return "Already in a team's squad.";
   if (c.auctionStatus === "sold") return "Already sold in an auction.";
   if (c.alreadyInThisPool) return "Already in this auction's pool.";

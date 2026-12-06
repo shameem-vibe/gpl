@@ -76,3 +76,12 @@ export function ApplicationStatusBadge({ status }: { status: ApplicationStatus }
   const v = status === "approved" ? "win" : status === "rejected" ? "live" : status === "waitlisted" ? "neutral" : "gold";
   return <Badge variant={v}>{STATUS_LABELS_APP[status]}</Badge>;
 }
+
+/** Result of loading one record for a page. A record that does not exist (404) is NOT the same as a database failure (error banner). */
+export type Loaded<T> = { status: "ok"; data: T } | { status: "missing" } | { status: "error" };
+export async function loadFound<T>(fn: () => Promise<T | null>): Promise<Loaded<T>> {
+  try {
+    const data = await fn();
+    return data === null ? { status: "missing" } : { status: "ok", data };
+  } catch (e) { console.error("[admin] load failed", e instanceof Error ? e.message : "unknown"); return { status: "error" }; }
+}

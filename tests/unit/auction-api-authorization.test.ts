@@ -10,12 +10,13 @@ vi.mock("@/lib/services/auctions", () => {
 });
 vi.mock("@/lib/services/bidding", () => {
   const f = (n: string) => vi.fn(async () => { h.calls.push(n); return { ok: true }; });
-  return { controlAuction: f("control"), selectLot: f("select"), openBidding: f("open"), placeBid: f("bid"), sellLot: f("sell"), markUnsold: f("unsold"), cancelRound: f("cancel"), reopenUnsold: f("reopen") };
+  return { controlAuction: f("control"), selectLot: f("select"), openBidding: f("open"), placeBid: f("bid"), sellLot: f("sell"), undoSale: f("undoSale"), markUnsold: f("unsold"), cancelRound: f("cancel"), reopenUnsold: f("reopen") };
 });
 vi.mock("@/lib/repositories/auction-views", () => ({
   getAdminState: vi.fn(async () => ({ auction: { id: "a1" }, teams: [], players: [] })), getEventSeq: vi.fn(async () => 7),
-  getAuctionExport: vi.fn(async () => ({ filename: "x.csv", csv: "a,b" })),
+  getAuctionExport: vi.fn(async () => ({ filename: "x.csv", csv: "a,b" })), getEligibleCandidates: vi.fn(async () => []),
 }));
+vi.mock("@/lib/repositories/auctions", () => ({ getAuction: vi.fn(async () => ({ id: "a1", seasonId: "s1" })), listAuctionPlayers: vi.fn(async () => []) }));
 
 import * as create from "@/app/api/admin/auctions/route";
 import * as one from "@/app/api/admin/auctions/[id]/route";
@@ -33,6 +34,8 @@ import * as sell from "@/app/api/admin/auctions/[id]/live/sell/route";
 import * as unsold from "@/app/api/admin/auctions/[id]/live/unsold/route";
 import * as cancel from "@/app/api/admin/auctions/[id]/live/cancel/route";
 import * as reopen from "@/app/api/admin/auctions/[id]/live/reopen/route";
+import * as undoSale from "@/app/api/admin/auctions/[id]/live/undo-sale/route";
+import * as candidates from "@/app/api/admin/auctions/[id]/candidates/route";
 import * as state from "@/app/api/admin/auctions/[id]/state/route";
 import * as exp from "@/app/api/admin/auctions/[id]/export/route";
 
@@ -63,7 +66,9 @@ const ROUTES: { name: string; call: Call; method: string; body?: unknown; roles:
   { name: "sell", call: sell.POST as Call, method: "POST", body: { playerId: "p1", round: 1, expectedBidCount: 1, teamId: "t1", amount: 5000 }, roles: MANAGE, ok: 200 },
   { name: "unsold", call: unsold.POST as Call, method: "POST", body: { playerId: "p1", round: 1 }, roles: MANAGE, ok: 200 },
   { name: "cancel round", call: cancel.POST as Call, method: "POST", body: { playerId: "p1", round: 1, reason: "Wrong player" }, roles: MANAGE, ok: 200 },
+  { name: "undo sale", call: undoSale.POST as Call, method: "POST", body: { playerId: "p1", round: 1, reason: "Sold to the wrong team" }, roles: MANAGE, ok: 200 },
   { name: "reopen", call: reopen.POST as Call, method: "POST", body: { playerId: "p1" }, roles: MANAGE, ok: 200 },
+  { name: "candidates", call: candidates.GET as Call, method: "GET", roles: SETUP, ok: 200 },
   { name: "state", call: state.GET as Call, method: "GET", roles: READ, ok: 200 },
   { name: "export", call: exp.GET as Call, method: "GET", roles: READ, ok: 200 },
 ];

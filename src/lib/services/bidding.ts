@@ -3,7 +3,7 @@ import {
   auctionPlayerId, auctionTeamId, BID_VIOLATION_MESSAGES, checkBid, canMove, maxAllowedBid, moveStats, readinessIssues, remainingOf, squadCountOf,
 } from "@/domain/auction-rules";
 import { seasonPlayerId, seasonTeamId } from "@/domain/ids";
-import { planAdd, SQUAD_VIOLATION_MESSAGES, type PlayerState, type TeamState } from "@/domain/squad-rules";
+import { planAdd, planRemove, SQUAD_VIOLATION_MESSAGES, type PlayerState, type TeamState } from "@/domain/squad-rules";
 import { HttpError } from "@/lib/auth/guard";
 import type { AdminUser } from "@/lib/auth/session";
 import { adminDb, serverTimestamp } from "@/lib/firebase/admin";
@@ -14,6 +14,7 @@ import {
 import { seasonPlayerRef, seasonPlayersCol, toSeasonPlayer } from "@/lib/repositories/players";
 import { seasonRef, toSeason } from "@/lib/repositories/seasons";
 import { seasonTeamRef, toSeasonTeam } from "@/lib/repositories/teams";
+import { releasePool } from "@/lib/services/auctions";
 import { actorOf, auditIn, notFound } from "@/lib/services/shared";
 import type { AuditAction } from "@/types/domain";
 import type { Auction, AuctionEventType, AuctionPlayer, CurrentLot, LotPlayer } from "@/types/auction";
@@ -61,6 +62,8 @@ export async function controlAuction(actor: AdminUser, id: string, action: "star
     });
     audit(tx, actor, "auction.status_change", id, `Auction "${a.name}": ${a.status} -> ${to}`, { status: { from: a.status, to } });
   });
+  // Players who never came up are released so they can join a later auction. Unsold players keep their "unsold" mark.
+  if (action === "complete") await releasePool(id, ["pending"]);
 }
 
 // ---------- lots ----------
@@ -262,5 +265,55 @@ export async function reopenUnsold(actor: AdminUser, id: string, playerId: strin
     tx.update(auctionRef(id), { eventSeq: evSeq, stats: moveStats(a.stats, "unsold", "pending"), ...touch() });
     if (sp) tx.update(seasonPlayerRef(spId), { auctionStatus: "in_pool", auctionId: id, updatedAt: serverTimestamp(), updatedBy: actor.uid });
     audit(tx, actor, "auction.reopen", id, `Brought ${ap.name} back into the pool (re-entry ${ap.reentries + 1})`);
+  });
+}
+
+/**
+ * Reverses ONE sale (for a mistake such as the wrong team being sold to). Only while the auction is running and nobody is on
+ * the block. In one transaction: the team gets its money and squad slot back, the player leaves the squad and returns to the
+ * pool, the winning bid is voided, and the reason is recorded in the event and audit logs. If the player has since been moved to
+ * another team the undo is refused: fix the squad first, so no squad is silently changed.
+ */
+export async function undoSale(actor: AdminUser, id: string, input: { playerId: string; round: number; reason: string }): Promise<void> {
+  await adminDb().runTransaction(async (tx) => {
+    const a = await loadAuction(tx, id);
+    if (a.status !== "live" && a.status !== "paused") throw conflict("A sale can only be undone while the auction is running.");
+    if (a.current) throw conflict("Finish or cancel the player on the block before undoing a sale.");
+    const apId = auctionPlayerId(id, input.playerId);
+    const ap = toAuctionPlayer(await tx.get(auctionPlayerRef(apId)));
+    if (!ap) throw notFound("Pool player");
+    if (ap.status !== "sold" || ap.round !== input.round || !ap.soldToTeamId || ap.soldPrice === null) throw conflict("That player is not currently sold in that round.");
+    const spId = seasonPlayerId(a.seasonId, ap.playerId);
+    const [teamSnap, spSnap, stSnap, seasonSnap, wonBids] = await Promise.all([
+      tx.get(auctionTeamRef(auctionTeamId(id, ap.soldToTeamId))), tx.get(seasonPlayerRef(spId)), tx.get(seasonTeamRef(seasonTeamId(a.seasonId, ap.soldToTeamId))),
+      tx.get(seasonRef(a.seasonId)), tx.get(bidsCol(id).where("auctionPlayerId", "==", apId).where("status", "==", "won")),
+    ]);
+    const team = toAuctionTeam(teamSnap), sp = toSeasonPlayer(spSnap), st = toSeasonTeam(stSnap), season = toSeason(seasonSnap);
+    if (!team || !sp || !st || !season) throw notFound("Season record");
+    if (sp.teamId !== ap.soldToTeamId) throw conflict("This player is no longer in that team's squad. Fix the squad first, then undo the sale.");
+    const player: PlayerState = { registrationStatus: sp.registrationStatus, participationStatus: sp.participationStatus, teamId: sp.teamId, jerseyNumber: sp.jerseyNumber };
+    const teamState: TeamState = { id: st.teamId, status: st.status, squadSize: st.squadSize, captainPlayerId: st.captainPlayerId, viceCaptainPlayerId: st.viceCaptainPlayerId };
+    const plan = planRemove({ seasonStatus: season.status, playerId: ap.playerId, player, team: teamState });
+    if (!plan.ok) throw conflict(SQUAD_VIOLATION_MESSAGES[plan.violation]);
+
+    const price = ap.soldPrice;
+    const spent = Math.max(0, team.spent - price);
+    const counts = { ...team.categoryCounts, [ap.category]: Math.max(0, (team.categoryCounts[ap.category] ?? 0) - 1) };
+    const evSeq = pushEvent(tx, a, actor, { type: "sale_undone", auctionPlayerId: apId, teamId: ap.soldToTeamId, amount: price, note: input.reason });
+    tx.update(auctionTeamRef(team.id), { spent, remainingPurse: remainingOf({ initialPurse: team.initialPurse, adjustment: team.adjustment, spent }), playersBought: Math.max(0, team.playersBought - 1), categoryCounts: counts, updatedAt: serverTimestamp() });
+    tx.update(auctionPlayerRef(apId), { status: "pending", soldToTeamId: null, soldPrice: null, soldSeq: null, updatedAt: serverTimestamp() });
+    tx.update(auctionRef(id), { eventSeq: evSeq, stats: moveStats(a.stats, "sold", "pending"), ...touch() });
+    wonBids.docs.forEach((b) => tx.update(b.ref, { status: "void" }));
+    tx.update(seasonPlayerRef(spId), { ...plan.plan.playerPatch, auctionStatus: "in_pool", auctionId: id, updatedAt: serverTimestamp(), updatedBy: actor.uid });
+    for (const d of plan.plan.teamDeltas) {
+      tx.update(seasonTeamRef(st.id), {
+        squadSize: Math.max(0, st.squadSize + d.squadSizeDelta), ...(d.clearCaptain ? { captainPlayerId: null } : {}), ...(d.clearVice ? { viceCaptainPlayerId: null } : {}),
+        updatedAt: serverTimestamp(), updatedBy: actor.uid,
+      });
+    }
+    tx.create(adminDb().collection(paths.seasonPlayerHistory(spId)).doc(), {
+      type: "remove", fromTeamId: ap.soldToTeamId, toTeamId: null, jerseyNumber: plan.plan.event.jerseyNumber, by: actor.uid, at: serverTimestamp(), source: "auction_undo", auctionId: id,
+    });
+    audit(tx, actor, "auction.sale_undo", id, `Undid the sale of ${ap.name} to ${team.name} for ${price}: ${input.reason}`, { soldTo: { from: team.name, to: null }, price: { from: String(price), to: null } });
   });
 }

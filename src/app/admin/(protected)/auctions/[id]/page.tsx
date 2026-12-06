@@ -4,7 +4,7 @@ import { Pencil } from "lucide-react";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { StatusControls } from "@/components/admin/auction/auction-controls";
 import { AuctionTabs, Money, RunStatusBadge } from "@/components/admin/auction/auction-bits";
-import { BackLink, LoadError, load, PageTitle } from "@/components/admin/league/page-kit";
+import { BackLink, LoadError, loadFound, PageTitle } from "@/components/admin/league/page-kit";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,12 +22,13 @@ export default async function AuctionOverviewPage({ params }: { params: Promise<
   const { id } = await params;
   const { user, allowed } = await requirePagePermission("auction:read");
   if (!allowed) return <AccessDenied />;
-  const data = user.preview ? null : await load(async () => {
+  const res = user.preview ? ({ status: "error" } as const) : await loadFound(async () => {
     const auction = await getAuction(id);
     return auction ? { auction, season: await getSeason(auction.seasonId), teams: await listAuctionTeams(id) } : null;
   });
+  if (res.status === "missing") notFound();
+  const data = res.status === "ok" ? res.data : null;
   const a = data?.auction;
-  if (data && !a) notFound();
   const setup = can(user.role, "auction:setup");
   const issues = a ? readinessIssues({ rules: a.rules, teamCount: a.teams.length, poolCount: a.stats.open, teams: data!.teams, scheduledAt: a.scheduledAt }) : [];
   return (
@@ -39,6 +40,7 @@ export default async function AuctionOverviewPage({ params }: { params: Promise<
             description={`${data!.season?.name ?? "Season"} · ${a.venue || "Venue not set"} · ${a.scheduledAt ? `${formatDate(a.scheduledAt)}, ${formatTime(a.scheduledAt)}` : "Date not set"}`}
             actions={setup && !["completed", "cancelled"].includes(a.status) ? <Button asChild variant="outline"><Link href={`/admin/auctions/${a.id}/settings`}><Pencil className="h-4 w-4" aria-hidden />Edit settings</Link></Button> : null} />
           <AuctionTabs id={a.id} active="" />
+          <PublicVisibility a={a} />
           <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
             <Card>
               <CardHeader><CardTitle>Progress</CardTitle></CardHeader>
@@ -71,4 +73,12 @@ export default async function AuctionOverviewPage({ params }: { params: Promise<
       )}
     </div>
   );
+}
+
+/** Tells the organiser plainly whether visitors can see this auction, and what to change if they cannot. */
+function PublicVisibility({ a }: { a: { publicVisible: boolean; status: string; id: string } }) {
+  const shown = a.publicVisible && ["scheduled", "ready", "live", "paused", "completed"].includes(a.status);
+  if (shown) return <Alert variant="success" className="mt-6">This auction is visible to the public at <Link href={`/auction/${a.id}`} className="underline">/auction/{a.id}</Link>.</Alert>;
+  const why = !a.publicVisible ? "it is not set to public. Turn on \u201cShow this auction on the public site\u201d in Edit settings." : a.status === "cancelled" ? "it is cancelled." : "it is still a draft. It appears once you mark it scheduled or ready.";
+  return <Alert variant="info" className="mt-6">Visitors cannot see this auction yet because {why}</Alert>;
 }

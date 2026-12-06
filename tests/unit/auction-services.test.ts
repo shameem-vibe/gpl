@@ -17,8 +17,9 @@ import { applySquadChange } from "@/lib/services/squads";
 import {
   addAuctionTeam, addPoolPlayers, adjustPurse, changeAuctionStatus, createAuction, removePoolPlayer, setTeamPurse, updateAuction, updatePoolPlayer,
 } from "@/lib/services/auctions";
-import { cancelRound, controlAuction, markUnsold, openBidding, placeBid, reopenUnsold, selectLot, sellLot } from "@/lib/services/bidding";
-import { getAdminState, getAuctionExport, getPublicAuction } from "@/lib/repositories/auction-views";
+import { cancelRound, controlAuction, markUnsold, openBidding, placeBid, reopenUnsold, selectLot, sellLot, undoSale } from "@/lib/services/bidding";
+import { getAdminState, getAuctionExport, getCurrentPublicAuctionId, getEligibleCandidates, getPublicAuction } from "@/lib/repositories/auction-views";
+import { getAuction, listBids } from "@/lib/repositories/auctions";
 import type { AdminUser } from "@/lib/auth/session";
 
 const manager: AdminUser = { uid: "mgr1", email: "m@gpl.test", displayName: "Mgr", role: "auctionManager" };
@@ -83,7 +84,7 @@ describe("auction setup", () => {
     const w = await boot();
     const r = await addPoolPlayers(actor, w.a, { playerIds: [w.squadPlayer, w.players[0]!, "nobody"] });
     expect(r.added).toEqual([]);
-    expect(r.skipped.map((s) => s.reason)).toEqual(["Already in a team's squad.", "Already in this auction's pool.", "Not enrolled in this season."]);
+    expect(r.skipped.map((s) => s.reason)).toEqual(["Already in a team's squad.", "Already in this auction's pool.", "Player not found."]);
     const doc = JSON.stringify(raw(`auctionPlayers/${w.a}_${w.players[0]}`));
     expect(doc).not.toMatch(/0171|Ward 3|2000-05-10|phone|address/i);
   });
@@ -440,5 +441,171 @@ describe("read models", () => {
     expect((await getAuctionExport(w.a, "teams"))!.csv).toContain("Beta");
     expect((await getAuctionExport(w.a, "bids"))!.csv.split("\r\n").length).toBeGreaterThan(2);
     expect(await getAuctionExport("missing", "results")).toBeNull();
+  });
+});
+
+describe("undoing a sale", () => {
+  async function sold(w: World, i = 0, team = 1, amount = 7_000) {
+    const r = await lotOf(w, i);
+    await bid(w, i, r, team, amount);
+    await sellLot(manager, w.a, { playerId: w.players[i]!, round: r, expectedBidCount: 1, teamId: w.teams[team]!, amount });
+    return r;
+  }
+  it("restores the purse, squad, player, counters and voids the winning bid, in one step", async () => {
+    const w = await boot();
+    await goLive(w);
+    const r = await sold(w);
+    await undoSale(manager, w.a, { playerId: w.players[0]!, round: r, reason: "Sold to the wrong team" });
+    expect(raw(`auctionTeams/${w.a}_${w.teams[1]}`)).toMatchObject({ spent: 0, remainingPurse: 100_000, playersBought: 0, categoryCounts: { bowler: 0 } });
+    expect(raw(`auctionPlayers/${w.a}_${w.players[0]}`)).toMatchObject({ status: "pending", soldToTeamId: null, soldPrice: null, soldSeq: null });
+    expect(raw(`seasonPlayers/${w.s}_${w.players[0]}`)).toMatchObject({ teamId: null, auctionStatus: "in_pool", auctionId: w.a });
+    expect(raw(`seasonTeams/${w.s}_${w.teams[1]}`)!.squadSize).toBe(0);
+    expect(raw(`auctions/${w.a}`)!.stats).toMatchObject({ sold: 0, open: 6 });
+    expect(h.db.all(`auctions/${w.a}/bids`).map((b) => b.status)).toEqual(["void"]);
+    expect(h.db.all(`auctions/${w.a}/events`).find((e) => e.type === "sale_undone")).toMatchObject({ note: "Sold to the wrong team", amount: 7_000, teamId: w.teams[1] });
+    expect(h.db.all("auditLogs").some((l) => l.action === "auction.sale_undo")).toBe(true);
+    const t = raw(`auctionTeams/${w.a}_${w.teams[1]}`)!;
+    expect(t.remainingPurse).toBe(t.initialPurse + t.adjustment - t.spent);
+  });
+  it("lets the same player be sold again, to another team, with correct totals", async () => {
+    const w = await boot();
+    await goLive(w);
+    const r = await sold(w, 0, 1, 7_000);
+    await undoSale(manager, w.a, { playerId: w.players[0]!, round: r, reason: "Wrong team" });
+    const r2 = await lotOf(w, 0);
+    await bid(w, 0, r2, 2, 5_000);
+    await sellLot(manager, w.a, { playerId: w.players[0]!, round: r2, expectedBidCount: 1, teamId: w.teams[2]!, amount: 5_000 });
+    expect(raw(`auctionTeams/${w.a}_${w.teams[1]}`)).toMatchObject({ spent: 0, playersBought: 0 });
+    expect(raw(`auctionTeams/${w.a}_${w.teams[2]}`)).toMatchObject({ spent: 5_000, playersBought: 1 });
+    expect(raw(`seasonPlayers/${w.s}_${w.players[0]}`)!.teamId).toBe(w.teams[2]);
+    expect(raw(`seasonTeams/${w.s}_${w.teams[2]}`)!.squadSize).toBe(1);
+  });
+  it("refuses when not sold, wrong round, a player is on the block, or the player was moved", async () => {
+    const w = await boot();
+    await goLive(w);
+    await rejects(undoSale(manager, w.a, { playerId: w.players[0]!, round: 1, reason: "Nothing sold yet" }), /not currently sold/);
+    const r = await sold(w);
+    await rejects(undoSale(manager, w.a, { playerId: w.players[0]!, round: r + 1, reason: "Wrong round number" }), /not currently sold/);
+    await lotOf(w, 1);
+    await rejects(undoSale(manager, w.a, { playerId: w.players[0]!, round: r, reason: "Someone is on the block" }), /on the block/);
+    h.db.seed(`seasonPlayers/${w.s}_${w.players[0]}`, { ...raw(`seasonPlayers/${w.s}_${w.players[0]}`)!, teamId: w.teams[2] });
+    await markUnsold(manager, w.a, w.players[1]!, 2);
+    await rejects(undoSale(manager, w.a, { playerId: w.players[0]!, round: r, reason: "Player was transferred" }), /no longer in that team/);
+    expect(raw(`auctionTeams/${w.a}_${w.teams[1]}`)).toMatchObject({ spent: 7_000, playersBought: 1 });
+  });
+  it("is not possible once the auction is completed", async () => {
+    const w = await boot();
+    await goLive(w);
+    const r = await sold(w);
+    await controlAuction(manager, w.a, "complete");
+    await rejects(undoSale(manager, w.a, { playerId: w.players[0]!, round: r, reason: "Too late now" }), /running/);
+  });
+});
+
+describe("squads are locked while an auction runs", () => {
+  it("blocks add, remove and transfer for teams in a live or paused auction, and unlocks afterwards", async () => {
+    const w = await boot();
+    const extra = (await createPlayer(actor, { ...playerInput, fullName: "Extra Player", phoneNumber: "01799999999" })).id;
+    await enrollPlayerInSeason(actor, w.s, { playerId: extra });
+    await applySquadChange(actor, w.s, { action: "add", teamId: w.teams[2]!, playerId: extra }); // allowed: no auction running
+    await applySquadChange(actor, w.s, { action: "remove", teamId: w.teams[2]!, playerId: extra } as never);
+    await goLive(w);
+    await rejects(applySquadChange(actor, w.s, { action: "add", teamId: w.teams[2]!, playerId: extra }), /auction.*running/);
+    await rejects(applySquadChange(actor, w.s, { action: "remove", playerId: w.squadPlayer } as never), /auction.*running/);
+    await controlAuction(manager, w.a, "pause");
+    await rejects(applySquadChange(actor, w.s, { action: "add", teamId: w.teams[2]!, playerId: extra }), /auction.*running/);
+    await controlAuction(manager, w.a, "complete");
+    await applySquadChange(actor, w.s, { action: "add", teamId: w.teams[2]!, playerId: extra });
+  });
+  it("does not stop squads of teams that are not in the auction", async () => {
+    const w = await boot();
+    await goLive(w);
+    const extra = (await createPlayer(actor, { ...playerInput, fullName: "Extra Two", phoneNumber: "01788888888" })).id;
+    await enrollPlayerInSeason(actor, w.s, { playerId: extra });
+    // Delta registers after the auction was built, so it is not one of its teams.
+    const { id: other } = await createTeam(actor, { ...teamInput, name: "Delta", shortName: "DE" });
+    await registerTeamInSeason(actor, w.s, { teamId: other });
+    await applySquadChange(actor, w.s, { action: "add", teamId: other, playerId: extra });
+  });
+});
+
+describe("completing an auction releases players who never came up", () => {
+  it("clears the pool mark of pending players, keeps unsold marks, and frees them for another auction", async () => {
+    const w = await boot();
+    await goLive(w);
+    const r = await lotOf(w, 0);
+    await markUnsold(manager, w.a, w.players[0]!, r);
+    await controlAuction(manager, w.a, "complete");
+    expect(raw(`seasonPlayers/${w.s}_${w.players[0]}`)).toMatchObject({ auctionStatus: "unsold", auctionId: w.a });
+    expect(raw(`seasonPlayers/${w.s}_${w.players[3]}`)).toMatchObject({ auctionStatus: "not_listed", auctionId: null });
+    const { id: b } = await createAuction(actor, createAuctionSchema.parse({ name: "Second auction", seasonId: w.s }));
+    const res = await addPoolPlayers(actor, b, { playerIds: [w.players[0]!, w.players[3]!] });
+    expect(res.added).toHaveLength(2);
+  });
+});
+
+describe("any active player can be pooled (nobody registers for a particular auction)", () => {
+  async function freshPlayer(name: string, phone: string) { return (await createPlayer(actor, { ...playerInput, fullName: name, phoneNumber: phone })).id; }
+  it("adds a player with no season record, creates one automatically, and the player can then be sold into a squad", async () => {
+    const w = await boot();
+    const p = await freshPlayer("Never Registered", "01755555551");
+    expect(raw(`seasonPlayers/${w.s}_${p}`)).toBeUndefined();
+    const res = await addPoolPlayers(actor, w.a, { playerIds: [p] });
+    expect(res).toEqual({ added: [p], skipped: [] });
+    expect(raw(`seasonPlayers/${w.s}_${p}`)).toMatchObject({ registrationStatus: "approved", participationStatus: "active", auctionStatus: "in_pool", auctionId: w.a, teamId: null });
+    expect(raw(`auctionPlayers/${w.a}_${p}`)).toMatchObject({ status: "pending", name: "Never Registered" });
+    expect(h.db.all("auditLogs").some((l) => l.action === "player.season_enroll" && /Never Registered/.test(l.summary))).toBe(true);
+    await goLive(w);
+    const { round } = await selectLot(manager, w.a, p);
+    await openBidding(manager, w.a, p, round);
+    await placeBid(manager, w.a, { playerId: p, round, teamId: w.teams[2]!, amount: 3_000, requestKey: key() });
+    await sellLot(manager, w.a, { playerId: p, round, expectedBidCount: 1, teamId: w.teams[2]!, amount: 3_000 });
+    expect(raw(`seasonPlayers/${w.s}_${p}`)).toMatchObject({ teamId: w.teams[2], auctionStatus: "sold" });
+    expect(raw(`seasonTeams/${w.s}_${w.teams[2]}`)!.squadSize).toBe(1);
+  });
+  it("still respects decisions made elsewhere: pending, rejected or withdrawn season records, inactive profiles", async () => {
+    const w = await boot();
+    const ids = [await freshPlayer("Pending One", "01755555552"), await freshPlayer("Rejected One", "01755555553"), await freshPlayer("Gone One", "01755555554"), await freshPlayer("Inactive One", "01755555555")];
+    await enrollPlayerInSeason(actor, w.s, { playerId: ids[0]!, registrationStatus: "pending" });
+    await enrollPlayerInSeason(actor, w.s, { playerId: ids[1]!, registrationStatus: "rejected" });
+    await enrollPlayerInSeason(actor, w.s, { playerId: ids[2]! });
+    h.db.seed(`seasonPlayers/${w.s}_${ids[2]}`, { ...raw(`seasonPlayers/${w.s}_${ids[2]}`)!, participationStatus: "withdrawn" });
+    h.db.seed(`players/${ids[3]}`, { ...raw(`players/${ids[3]}`)!, status: "inactive" });
+    const r = await addPoolPlayers(actor, w.a, { playerIds: ids });
+    expect(r.added).toEqual([]);
+    expect(r.skipped.map((s) => s.reason)).toEqual(["Season registration is still pending. Approve it first.", "Season registration was rejected.", "Withdrawn from the season.", "Player profile is not active."]);
+    expect(raw(`seasonPlayers/${w.s}_${ids[0]}`)!.registrationStatus).toBe("pending");
+  });
+  it("lists every active player for the dialog, with the reason when one cannot be pooled, and no private data", async () => {
+    const w = await boot();
+    const free = await freshPlayer("Free Agent", "01755555556");
+    const a = (await getAuction(w.a))!;
+    const list = await getEligibleCandidates(a, new Set(w.players));
+    const byName = new Map(list.map((c) => [c.name, c]));
+    expect(byName.get("Free Agent")).toMatchObject({ blockedReason: null, needsEnrolment: true, playerId: free });
+    expect(list.find((c) => c.playerId === w.squadPlayer)).toMatchObject({ blockedReason: "Already in a team's squad.", needsEnrolment: false });
+    expect(list.some((c) => w.players.includes(c.playerId))).toBe(false); // already in this pool
+    expect(list[0]?.blockedReason).toBeNull(); // available players first
+    expect(JSON.stringify(list)).not.toMatch(/0171|0175|Ward 3|2000-05-10|phone|address/i);
+  });
+  it("does not offer a player who is in another running auction's pool, but does once that auction is cancelled", async () => {
+    const w = await boot();
+    const { id: b } = await createAuction(actor, createAuctionSchema.parse({ name: "Other auction", seasonId: w.s }));
+    const list = await getEligibleCandidates((await getAuction(b))!, new Set());
+    expect(list.find((c) => c.playerId === w.players[0])?.blockedReason).toMatch(/another active auction/);
+    await changeAuctionStatus(actor, w.a, "cancelled");
+    expect((await getEligibleCandidates((await getAuction(b))!, new Set())).find((c) => c.playerId === w.players[0])?.blockedReason).toBeNull();
+  });
+});
+
+describe("pages must not depend on composite indexes", () => {
+  it("finds the public auction and a lot's bids with equality-only queries", async () => {
+    const w = await boot();
+    await goLive(w);
+    const r = await lotOf(w);
+    await bid(w, 0, r, 1, 4_000);
+    await bid(w, 0, r, 2, 5_000);
+    expect(await getCurrentPublicAuctionId()).toBe(w.a);
+    expect((await listBids(w.a, { auctionPlayerId: `${w.a}_${w.players[0]}`, limit: 30 })).map((b) => b.amount)).toEqual([5_000, 4_000]);
   });
 });

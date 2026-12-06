@@ -146,7 +146,7 @@ export interface AuctionBid {
 
 export const EVENT_TYPES = [
   "started", "paused", "resumed", "completed", "cancelled", "lot_selected", "bidding_opened", "bid", "sold", "unsold",
-  "round_cancelled", "reopened", "purse_adjusted",
+  "round_cancelled", "reopened", "purse_adjusted", "sale_undone",
 ] as const;
 export type AuctionEventType = (typeof EVENT_TYPES)[number];
 export interface AuctionEvent {

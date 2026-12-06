@@ -6,8 +6,13 @@ import { STAGE_TYPES, TOSS_DECISIONS } from "@/types/match";
 const intIn = (min: number, max: number, label: string) =>
   z.number({ invalid_type_error: `${label} must be a number.` }).int(`${label} must be a whole number.`).min(min, `${label} must be at least ${min}.`).max(max, `${label} must be at most ${max}.`);
 
-/** Local Bangladesh date and time as typed in the form ("2026-12-05" and "09:00"), converted to one instant (UTC+6). */
-export const startsAtSchema = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})?$/, "Enter a valid date and time.")
+/**
+ * Local Bangladesh date and time as typed in the form ("2026-12-05" and "09:00"), converted to one instant (UTC+6).
+ * Must accept its OWN output (an ISO string such as "2026-12-05T03:00:00.000Z" with milliseconds): the browser validates the
+ * form with this schema and sends the result, and the server validates it again. Rejecting the milliseconds here is what
+ * made every valid date fail with "Enter a valid date and time."
+ */
+export const startsAtSchema = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?$/, "Enter a valid date and time.")
   .transform((v, ctx) => {
     const withZone = /(Z|[+-]\d{2}:\d{2})$/.test(v) ? v : `${v.length === 16 ? `${v}:00` : v}+06:00`;
     const d = new Date(withZone);

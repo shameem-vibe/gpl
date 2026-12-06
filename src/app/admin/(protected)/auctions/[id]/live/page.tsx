@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { AuctionTabs, RunStatusBadge } from "@/components/admin/auction/auction-bits";
 import { LiveRoom } from "@/components/admin/auction/live-room";
-import { BackLink, LoadError, load, PageTitle } from "@/components/admin/league/page-kit";
+import { BackLink, LoadError, loadFound, PageTitle } from "@/components/admin/league/page-kit";
 import { can } from "@/domain/permissions";
 import { requirePagePermission } from "@/lib/auth/guard";
 import { getAdminState } from "@/lib/repositories/auction-views";
@@ -14,8 +14,9 @@ export default async function AuctionRoomPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const { user, allowed } = await requirePagePermission("auction:read");
   if (!allowed) return <AccessDenied />;
-  const state = user.preview ? null : await load(() => getAdminState(id));
-  if (state === null && !user.preview) notFound();
+  const res = user.preview ? ({ status: "error" } as const) : await loadFound(() => getAdminState(id));
+  if (res.status === "missing") notFound();
+  const state = res.status === "ok" ? res.data : null;
   return (
     <div className="mx-auto max-w-7xl">
       <BackLink href={`/admin/auctions/${id}`}>Auction overview</BackLink>

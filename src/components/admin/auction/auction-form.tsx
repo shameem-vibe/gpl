@@ -31,7 +31,7 @@ export function AuctionForm({ seasons, tournaments, auction }: { seasons: Season
   const [v, setV] = useState({
     name: auction?.name ?? "", seasonId: auction?.seasonId ?? seasons[0]?.id ?? "", tournamentId: auction?.tournamentId ?? "", venue: auction?.venue ?? "",
     date: when.slice(0, 10), time: when.slice(11, 16) || "10:00", description: auction?.description ?? "", rulesText: auction?.rulesText ?? "", eligibilityNote: auction?.eligibilityNote ?? "",
-    publicVisible: auction?.publicVisible ?? false, showPublicPurses: auction?.showPublicPurses ?? false,
+    publicVisible: auction?.publicVisible ?? true, showPublicPurses: auction?.showPublicPurses ?? false,
     initialPurse: String(r.initialPurse), minBidIncrement: String(r.minBidIncrement), quick: r.quickIncrements.join(", "), minSquadSize: String(r.minSquadSize),
     maxSquadSize: String(r.maxSquadSize), minBasePrice: String(r.minBasePrice), allowUnsoldReentry: r.allowUnsoldReentry,
     allowed: [...r.allowedCategories] as AuctionCategory[], basePrices: strMap(r.categoryBasePrices), limits: strMap(r.categoryLimits),

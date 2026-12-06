@@ -112,7 +112,8 @@ export type AuditAction =
   | "auction.round_cancel"
   | "auction.sold"
   | "auction.unsold"
-  | "auction.reopen";
+  | "auction.reopen"
+  | "auction.sale_undo";
 
 export interface AuditLogEntry {
   id: string;

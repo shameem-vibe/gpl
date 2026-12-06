@@ -175,6 +175,8 @@ Public match data is read through `public-matches.ts` (published matches only, w
 
 **Sold-player transaction.** Reads auction, lot, team, season player, season team, season, winning bid (and squad-mates for the jersey check); validates; then writes lot, auction, team, winning bid, season player, season team, squad history, event and audit in one commit. Retry of a completed sale returns `alreadySold`.
 
+**Undo.** `undoSale` is the mirror of the sale transaction (purse, counters, season record, squad, bid, history, event, audit) and is refused when the squad no longer matches.
+
 **Cloud Functions.** None. The project stays on the free Spark plan, so trusted server code is Next.js Route Handlers with the Admin SDK (see Free-tier decisions). Nothing here needs a trigger; counters are updated in the same transaction as the change.
 
 **Real-time.** Public viewers hold one listener on `auctions/{id}` (config, current lot, highest bid, counters). Sold/unsold lists, team totals and optional purses come from the cached JSON route, re-fetched when the sale counter or status changes. The admin room polls `/state?since=<eventSeq>` (one document read when idle).

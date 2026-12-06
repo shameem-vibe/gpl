@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { AuctionTabs, Money, RunStatusBadge } from "@/components/admin/auction/auction-bits";
 import { AddTeamButton, TeamRowActions } from "@/components/admin/auction/team-controls";
-import { BackLink, LoadError, load, PageTitle } from "@/components/admin/league/page-kit";
+import { BackLink, LoadError, loadFound, PageTitle } from "@/components/admin/league/page-kit";
 import { Card } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { isFinished, isSetupOpen, maxAllowedBid, squadCountOf } from "@/domain/auction-rules";
@@ -17,13 +17,14 @@ export default async function AuctionTeamsPage({ params }: { params: Promise<{ i
   const { id } = await params;
   const { user, allowed } = await requirePagePermission("auction:read");
   if (!allowed) return <AccessDenied />;
-  const data = user.preview ? null : await load(async () => {
+  const res = user.preview ? ({ status: "error" } as const) : await loadFound(async () => {
     const auction = await getAuction(id);
     if (!auction) return null;
     const [teams, registered, all] = await Promise.all([listAuctionTeams(id), listSeasonTeams(auction.seasonId), listTeams({})]);
     return { auction, teams, registered, names: new Map(all.map((t) => [t.id, t.name])) };
   });
-  if (data === null && !user.preview) notFound();
+  if (res.status === "missing") notFound();
+  const data = res.status === "ok" ? res.data : null;
   const a = data?.auction;
   const setup = can(user.role, "auction:setup");
   const inAuction = new Set(data?.teams.map((t) => t.teamId));

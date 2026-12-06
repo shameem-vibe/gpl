@@ -88,9 +88,13 @@ describe("pool eligibility", () => {
   const ok = { enrolled: true, registrationStatus: "approved", participationStatus: "active", teamId: null, auctionStatus: "not_listed", playerStatus: "active", alreadyInThisPool: false, inOtherActiveAuction: false, category: "batsman" as const };
   it("accepts an approved, active, unassigned player", () => expect(poolIneligibility(ok, rules)).toBeNull());
   it.each([
-    [{ enrolled: false }], [{ registrationStatus: "pending" }], [{ participationStatus: "withdrawn" }], [{ playerStatus: "inactive" }], [{ teamId: "t1" }],
+    [{ registrationStatus: "pending" }], [{ registrationStatus: "rejected" }], [{ participationStatus: "withdrawn" }], [{ playerStatus: "inactive" }], [{ teamId: "t1" }],
     [{ auctionStatus: "sold" }], [{ alreadyInThisPool: true }], [{ inOtherActiveAuction: true }],
   ])("rejects %o", (o) => expect(poolIneligibility({ ...ok, ...o }, rules)).toEqual(expect.any(String)));
+  it("accepts a player with no season record yet: it is created when they join the pool", () => {
+    expect(poolIneligibility({ ...ok, enrolled: false, registrationStatus: "", participationStatus: "" }, rules)).toBeNull();
+    expect(poolIneligibility({ ...ok, enrolled: false, registrationStatus: "", participationStatus: "", playerStatus: "inactive" }, rules)).toMatch(/not active/);
+  });
   it("rejects a category the auction does not allow", () => expect(poolIneligibility(ok, { ...rules, allowedCategories: ["bowler"] })).toMatch(/category/));
 });
 

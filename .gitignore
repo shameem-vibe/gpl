@@ -9,3 +9,8 @@ next-env.d.ts
 .firebase
 firebase-debug.log
 service-account*.json
+
+# Emulator logs
+*-debug.log
+firebase-debug.*.log
+ui-debug.log

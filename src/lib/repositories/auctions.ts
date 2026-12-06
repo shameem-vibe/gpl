@@ -127,10 +127,12 @@ export async function listAuctionPlayers(auctionId: string): Promise<AuctionPlay
   return snap.docs.map(toAuctionPlayer).filter((p): p is AuctionPlayer => p !== null).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 }
 export async function listBids(auctionId: string, opts: { auctionPlayerId?: string; limit?: number } = {}): Promise<AuctionBid[]> {
-  let q = bidsCol(auctionId) as FirebaseFirestore.Query;
-  if (opts.auctionPlayerId) q = q.where("auctionPlayerId", "==", opts.auctionPlayerId);
-  const snap = await q.orderBy("seq", "desc").limit(Math.min(opts.limit ?? 100, 500)).get();
-  return snap.docs.map(toBid).filter((b): b is AuctionBid => b !== null);
+  const limit = Math.min(opts.limit ?? 100, 500);
+  // Filtering by player: equality-only query (no composite index), newest first in memory. One player has at most 300 bids.
+  const snap = opts.auctionPlayerId
+    ? await bidsCol(auctionId).where("auctionPlayerId", "==", opts.auctionPlayerId).limit(500).get()
+    : await bidsCol(auctionId).orderBy("seq", "desc").limit(limit).get();
+  return snap.docs.map(toBid).filter((b): b is AuctionBid => b !== null).sort((a, b) => b.seq - a.seq).slice(0, limit);
 }
 export async function listEvents(auctionId: string, limit = 100): Promise<AuctionEvent[]> {
   const snap = await adminDb().collection(paths.auctionEvents(auctionId)).orderBy("seq", "desc").limit(Math.min(limit, 500)).get();

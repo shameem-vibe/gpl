@@ -16,7 +16,7 @@ const POLL_MS = 6_000;
 export function useLiveAuction(initial: PublicAuction): { data: PublicAuction; mode: AuctionConnection } {
   const [data, setData] = useState(initial);
   const [mode, setMode] = useState<AuctionConnection>(initial.status === "completed" ? "ended" : isFirebaseClientConfigured ? "live" : "polling");
-  const known = useRef({ soldSeq: initial.soldSeq, unsold: initial.stats.unsold, status: initial.status });
+  const known = useRef({ soldSeq: initial.soldSeq, sold: initial.stats.sold, unsold: initial.stats.unsold, status: initial.status });
   const listening = useRef(false);
   const id = initial.id;
 
@@ -32,7 +32,7 @@ export function useLiveAuction(initial: PublicAuction): { data: PublicAuction; m
         const res = await fetch(`/api/public/auctions/${id}`, { cache: "no-store" });
         if (!res.ok) return;
         const j = (await res.json()) as PublicAuction;
-        known.current = { soldSeq: j.soldSeq, unsold: j.stats.unsold, status: j.status };
+        known.current = { soldSeq: j.soldSeq, sold: j.stats.sold, unsold: j.stats.unsold, status: j.status };
         // While the listener is active it owns the live fields (a cached response can be a few seconds behind).
         setData((d) => (listening.current && d.eventSeq > j.eventSeq ? { ...j, current: d.current, status: d.status, stats: d.stats, eventSeq: d.eventSeq } : j));
         if (j.status === "completed") { setMode("ended"); stopAll(); }
@@ -50,8 +50,8 @@ export function useLiveAuction(initial: PublicAuction): { data: PublicAuction; m
           const f = liveFieldsFromDoc(s.data());
           if (!f) return;
           setData((d) => ({ ...d, ...f }));
-          const changed = f.soldSeq !== known.current.soldSeq || f.stats.unsold !== known.current.unsold || f.status !== known.current.status;
-          if (changed) { known.current = { soldSeq: f.soldSeq, unsold: f.stats.unsold, status: f.status }; void pull(); }
+          const changed = f.soldSeq !== known.current.soldSeq || f.stats.sold !== known.current.sold || f.stats.unsold !== known.current.unsold || f.status !== known.current.status;
+          if (changed) { known.current = { soldSeq: f.soldSeq, sold: f.stats.sold, unsold: f.stats.unsold, status: f.status }; void pull(); }
           if (f.status === "completed") { setMode("ended"); setTimeout(stopAll, 2000); }
         }, () => { if (!stopped) { stopAll(); startPolling(); } });
       } catch { startPolling(); }

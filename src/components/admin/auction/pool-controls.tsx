@@ -13,17 +13,28 @@ import { apiRequest } from "@/lib/client/api";
 import { updatePoolPlayerSchema } from "@/lib/validation/auction";
 import { AUCTION_CATEGORIES, type AuctionCategory, type LotStatus } from "@/types/auction";
 
-export interface CandidateRow { playerId: string; name: string; role: string; village: string }
+export interface CandidateRow { playerId: string; name: string; role: string; village: string; blockedReason: string | null; needsEnrolment: boolean }
 
-export function AddPlayersButton({ auctionId, candidates, categories }: { auctionId: string; candidates: CandidateRow[]; categories: AuctionCategory[] }) {
+/** Pick from ALL active players (nobody registers for a particular auction). The list is fetched when the dialog opens. */
+export function AddPlayersButton({ auctionId, categories }: { auctionId: string; categories: AuctionCategory[] }) {
   const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<CandidateRow[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [showBlocked, setShowBlocked] = useState(true);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [category, setCategory] = useState("");
   const [price, setPrice] = useState("");
   const [skipped, setSkipped] = useState<{ playerId: string; reason: string }[]>([]);
   const { pending, error, setError, run } = useMutation();
-  const shown = useMemo(() => candidates.filter((c) => `${c.name} ${c.village}`.toLowerCase().includes(q.trim().toLowerCase())), [candidates, q]);
+
+  async function fetchRows() {
+    setRows(null); setLoadError(null);
+    try { setRows((await apiRequest<{ candidates: CandidateRow[] }>("GET", `/api/admin/auctions/${auctionId}/candidates`)).candidates); }
+    catch (e) { setLoadError(e instanceof Error ? e.message : "The player list could not be loaded."); }
+  }
+  const available = useMemo(() => (rows ?? []).filter((c) => !c.blockedReason), [rows]);
+  const shown = useMemo(() => (rows ?? []).filter((c) => (showBlocked || !c.blockedReason) && `${c.name} ${c.village}`.toLowerCase().includes(q.trim().toLowerCase())), [rows, q, showBlocked]);
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   async function submit() {
     setSkipped([]);
@@ -34,24 +45,32 @@ export function AddPlayersButton({ auctionId, candidates, categories }: { auctio
     if (price.trim()) body.basePrice = Number(price);
     await run(() => apiRequest<{ added: string[]; skipped: { playerId: string; reason: string }[] }>("POST", `/api/admin/auctions/${auctionId}/players`, body), (r) => {
       const res = r as { added: string[]; skipped: { playerId: string; reason: string }[] };
-      setPicked(new Set()); setSkipped(res.skipped); if (!res.skipped.length) setOpen(false);
+      setPicked(new Set()); setSkipped(res.skipped);
+      if (!res.skipped.length) setOpen(false); else void fetchRows();
     });
   }
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setError(null); setSkipped([]); } }}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setError(null); setSkipped([]); setPicked(new Set()); void fetchRows(); } }}>
       <DialogTrigger asChild><Button><Plus className="h-4 w-4" aria-hidden />Add players</Button></DialogTrigger>
-      <DialogContent title="Add players to the pool" description="Approved, active players who are not in a squad. Up to 50 at a time." className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent title="Add players to the pool" description="Choose from all active players. Players who are not yet enrolled in this season are enrolled automatically. Up to 50 at a time." className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <div className="space-y-4">
           <Input aria-label="Search players" placeholder="Search by name or village" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="flex items-center justify-between text-sm text-chalk-mute">
-            <span>{picked.size} selected{picked.size > 50 ? " (only the first 50 are added)" : ""}</span>
-            <span className="flex gap-3"><button type="button" className="text-gold hover:underline" onClick={() => setPicked(new Set(shown.slice(0, 50).map((c) => c.playerId)))}>Select shown</button><button type="button" className="hover:underline" onClick={() => setPicked(new Set())}>Clear</button></span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-chalk-mute">
+            <span>{rows ? `${available.length} available · ` : ""}{picked.size} selected{picked.size > 50 ? " (only the first 50 are added)" : ""}</span>
+            <span className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-1.5"><input type="checkbox" className="h-4 w-4 accent-gold" checked={showBlocked} onChange={(e) => setShowBlocked(e.target.checked)} />Show unavailable</label>
+              <button type="button" className="text-gold hover:underline" onClick={() => setPicked(new Set(shown.filter((c) => !c.blockedReason).slice(0, 50).map((c) => c.playerId)))}>Select shown</button>
+              <button type="button" className="hover:underline" onClick={() => setPicked(new Set())}>Clear</button>
+            </span>
           </div>
-          <ul className="max-h-64 divide-y divide-chalk/10 overflow-y-auto rounded-md border border-chalk/10">
-            {shown.length === 0 ? <li className="p-4 text-center text-chalk-mute">No eligible players found.</li> : shown.map((c) => (
-              <li key={c.playerId}><label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-pitch-800/60">
-                <input type="checkbox" className="h-4 w-4 accent-gold" checked={picked.has(c.playerId)} onChange={() => toggle(c.playerId)} />
-                <span className="min-w-0 flex-1 truncate">{c.name}<span className="ml-2 text-xs text-chalk-mute">{c.village}</span></span><span className="text-xs text-chalk-dim">{c.role.replace("_", "-")}</span>
+          {loadError ? <Alert variant="error">{loadError} <button type="button" className="underline" onClick={() => void fetchRows()}>Try again</button></Alert> : null}
+          <ul className="max-h-72 divide-y divide-chalk/10 overflow-y-auto rounded-md border border-chalk/10" aria-busy={rows === null && !loadError}>
+            {rows === null && !loadError ? <li className="p-4 text-center text-chalk-mute">Loading players…</li> : shown.length === 0 ? <li className="p-4 text-center text-chalk-mute">{rows && rows.length === 0 ? "There are no active players yet. Add players under Players first." : "No players match."}</li> : shown.map((c) => (
+              <li key={c.playerId}><label className={`flex items-center gap-3 px-3 py-2 ${c.blockedReason ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-pitch-800/60"}`}>
+                <input type="checkbox" className="h-4 w-4 accent-gold" disabled={Boolean(c.blockedReason)} checked={picked.has(c.playerId)} onChange={() => toggle(c.playerId)} />
+                <span className="min-w-0 flex-1"><span className="block truncate">{c.name}<span className="ml-2 text-xs text-chalk-mute">{c.village}</span></span>
+                  {c.blockedReason ? <span className="block text-xs text-live">{c.blockedReason}</span> : c.needsEnrolment ? <span className="block text-xs text-chalk-mute">Will be enrolled in this season</span> : null}</span>
+                <span className="text-xs text-chalk-dim">{c.role.replace("_", "-")}</span>
               </label></li>
             ))}
           </ul>
@@ -59,7 +78,7 @@ export function AddPlayersButton({ auctionId, candidates, categories }: { auctio
             <Field id="ap-cat" label="Category" hint="Default: the player's own role."><Select id="ap-cat" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Player&apos;s role</option>{categories.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</Select></Field>
             <Field id="ap-price" label="Base price (৳)" hint="Default: the category price."><Input id="ap-price" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
           </div>
-          {skipped.length ? <Alert variant="info"><p className="font-medium">Some players were not added:</p><ul className="mt-1 list-disc pl-5">{skipped.map((s) => <li key={s.playerId}>{candidates.find((c) => c.playerId === s.playerId)?.name ?? s.playerId}: {s.reason}</li>)}</ul></Alert> : null}
+          {skipped.length ? <Alert variant="info"><p className="font-medium">Some players were not added:</p><ul className="mt-1 list-disc pl-5">{skipped.map((s) => <li key={s.playerId}>{rows?.find((c) => c.playerId === s.playerId)?.name ?? s.playerId}: {s.reason}</li>)}</ul></Alert> : null}
           {error ? <Alert variant="error">{error}</Alert> : null}
           <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>Close</Button><Button onClick={submit} disabled={pending || picked.size === 0}>{pending ? "Adding…" : `Add ${Math.min(picked.size, 50)} player${picked.size === 1 ? "" : "s"}`}</Button></div>
         </div>

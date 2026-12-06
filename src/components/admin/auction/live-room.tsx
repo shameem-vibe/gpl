@@ -1,6 +1,6 @@
 "use client";
 import { Gavel, Pause, Play, RotateCcw, WifiOff } from "lucide-react";
-import Image from "next/image";
+import { RemoteImage } from "@/components/shared/remote-image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge, LiveBadge } from "@/components/ui/badge";
@@ -18,7 +18,7 @@ import { formatBdt } from "@/lib/utils/format";
 import type { AdminAuctionState } from "@/lib/repositories/auction-views";
 import type { AuctionPlayer } from "@/types/auction";
 
-type Dlg = null | "start" | "pause" | "complete" | "sell" | "unsold" | "cancel";
+type Dlg = null | "start" | "pause" | "complete" | "sell" | "unsold" | "cancel" | "undo";
 const newKey = () => crypto.randomUUID().replace(/-/g, "");
 const POLL_MS = 2500;
 
@@ -32,6 +32,7 @@ export function LiveRoom({ initial, canOperate, canBid }: { initial: AdminAuctio
   const [teamId, setTeamId] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  const [undoing, setUndoing] = useState<AuctionPlayer | null>(null);
   const [q, setQ] = useState("");
   const seq = useRef(initial.auction.eventSeq);
   const key = useRef<{ sig: string; key: string } | null>(null);
@@ -91,6 +92,7 @@ export function LiveRoom({ initial, canOperate, canBid }: { initial: AdminAuctio
   const suggested = s.players.find((p) => p.playerId === s.suggestedNextId) ?? null;
   const lotRef = cur ? { playerId: cur.player.playerId, round: cur.round } : null;
   const done = a.stats.sold + a.stats.unsold;
+  const recentSales = s.players.filter((p) => p.status === "sold").sort((x, y) => (y.soldSeq ?? 0) - (x.soldSeq ?? 0)).slice(0, 5);
 
   const pickRow = (p: AuctionPlayer, label = "Bring up") => (
     <li key={p.id} className="flex items-center justify-between gap-3 py-2">
@@ -123,7 +125,8 @@ export function LiveRoom({ initial, canOperate, canBid }: { initial: AdminAuctio
             {cur ? (
               <div className="grid gap-6 p-5 md:grid-cols-[14rem_1fr] md:p-8">
                 <div className="relative mx-auto aspect-[3/4] w-48 overflow-hidden rounded-lg bg-pitch-700 md:w-full">
-                  {cur.player.imageUrl ? <Image src={cur.player.imageUrl} alt={cur.player.name} fill sizes="224px" className="object-cover" /> : <span aria-hidden className="flex h-full items-center justify-center font-display text-7xl text-gold">{cur.player.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>}
+                  <RemoteImage src={cur.player.imageUrl} alt={cur.player.name} width={448} height={597} className="h-full w-full object-cover" priority
+                    fallback={<span aria-hidden className="flex h-full items-center justify-center font-display text-7xl text-gold">{cur.player.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>} />
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">{cur.phase === "bidding" ? <LiveBadge /> : <Badge variant="gold">On the block</Badge>}<Badge>{CATEGORY_LABELS[cur.player.category]}</Badge></div>
@@ -211,6 +214,13 @@ export function LiveRoom({ initial, canOperate, canBid }: { initial: AdminAuctio
                   {canOperate && a.rules.allowUnsoldReentry ? <Button size="sm" variant="outline" disabled={busy} onClick={() => void act("live/reopen", { playerId: p.playerId })}>Bring back</Button> : null}</li>))}</ul>
             </CardContent></Card>) : null}
 
+          {running && recentSales.length ? (
+            <Card><CardHeader><CardTitle>Recent sales</CardTitle></CardHeader><CardContent>
+              <ul className="divide-y divide-chalk/10 text-sm">{recentSales.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 py-2"><span className="min-w-0"><span className="block truncate font-medium">{p.name}</span><span className="text-xs text-chalk-mute tabular-nums">{teamName.get(p.soldToTeamId ?? "")?.shortName} · {formatBdt(p.soldPrice ?? 0)}</span></span>
+                  {canOperate ? <Button size="sm" variant="ghost" disabled={busy || Boolean(cur)} title={cur ? "Finish the player on the block first" : "Reverse this sale"} onClick={() => { setReason(""); setUndoing(p); setDlg("undo"); }}>Undo</Button> : null}</li>))}</ul>
+            </CardContent></Card>) : null}
+
           <Card><CardHeader><CardTitle>Activity</CardTitle></CardHeader><CardContent>
             <ul className="max-h-60 space-y-1.5 overflow-y-auto text-sm">{s.events.map((e) => (
               <li key={e.id} className="flex justify-between gap-3"><span className="text-chalk-dim">{e.type.replace("_", " ")}{e.teamId ? ` · ${teamName.get(e.teamId)?.shortName ?? ""}` : ""}{e.amount !== null ? ` · ${formatBdt(e.amount)}` : ""}</span><span className="tabular-nums text-chalk-mute">#{e.seq}</span></li>))}</ul>
@@ -224,6 +234,12 @@ export function LiveRoom({ initial, canOperate, canBid }: { initial: AdminAuctio
       <ConfirmDialog open={dlg === "sell"} onOpenChange={(o) => !o && setDlg(null)} title="Sell this player?" description={cur && leader ? `${cur.player.name} goes to ${leader.name} for ${formatBdt(cur.bid ?? 0)}. The team's purse and squad are updated immediately.` : ""} confirmLabel="Sold" pending={busy}
         onConfirm={() => cur && leader && cur.bid !== null && void act("live/sell", { ...lotRef, expectedBidCount: cur.bidCount, teamId: leader.teamId, amount: cur.bid })} />
       <ConfirmDialog open={dlg === "unsold"} onOpenChange={(o) => !o && setDlg(null)} title="Mark unsold?" description={cur ? `${cur.player.name} receives no bid and leaves the block.` : ""} confirmLabel="Mark unsold" pending={busy} onConfirm={() => void act("live/unsold", lotRef)} />
+      <Dialog open={dlg === "undo"} onOpenChange={(o) => !busy && !o && setDlg(null)}>
+        <DialogContent title="Undo this sale?" description={undoing ? `${undoing.name} leaves ${teamName.get(undoing.soldToTeamId ?? "")?.name ?? "the team"}'s squad, the team gets ${formatBdt(undoing.soldPrice ?? 0)} back, and the player returns to the pool.` : ""}>
+          <div className="space-y-4"><Input aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} />
+            <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setDlg(null)} disabled={busy}>Keep the sale</Button><Button variant="danger" disabled={busy || reason.trim().length < 5 || !undoing} onClick={() => undoing && void act("live/undo-sale", { playerId: undoing.playerId, round: undoing.round, reason: reason.trim() })}>Undo sale</Button></div></div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={dlg === "cancel"} onOpenChange={(o) => !busy && !o && setDlg(null)}>
         <DialogContent title="Cancel this round?" description="All bids for this player are voided and nothing is charged. The player returns to the pool.">
           <div className="space-y-4"><Input aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} />

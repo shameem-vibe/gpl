@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { buildReport, toCsv } from "@/domain/auction-reports";
-import { maxAllowedBid, PUBLIC_RUN_STATUSES, squadCountOf, suggestNext } from "@/domain/auction-rules";
+import { isFinished, maxAllowedBid, poolIneligibility, PUBLIC_RUN_STATUSES, squadCountOf, suggestNext } from "@/domain/auction-rules";
 import { PUBLIC_REVALIDATE_SECONDS } from "@/lib/constants/cache";
 import { isAdminConfigured } from "@/lib/firebase/admin";
 import {
@@ -110,31 +110,48 @@ export const getPublicAuction = unstable_cache(loadPublic, ["public-auction"], {
 /** The auction the /auction page shows: a live or paused one, else the next upcoming, else the latest completed. */
 async function loadCurrentId(): Promise<string | null> {
   if (!isAdminConfigured()) return null;
-  const snap = await auctionsCol().where("publicVisible", "==", true).orderBy("scheduledAt", "desc").limit(20).get();
+  // Equality-only query (no composite index to deploy or wait for); the few public auctions are ranked here.
+  const snap = await auctionsCol().where("publicVisible", "==", true).limit(50).get();
   const list = snap.docs.map(toAuction).filter((a): a is Auction => a !== null && PUBLIC_RUN_STATUSES.includes(a.status));
   const rank = (a: Auction) => (a.status === "live" || a.status === "paused" ? 0 : a.status === "ready" || a.status === "scheduled" ? 1 : 2);
-  list.sort((x, y) => rank(x) - rank(y));
+  list.sort((x, y) => rank(x) - rank(y) || (y.scheduledAt ?? "").localeCompare(x.scheduledAt ?? ""));
   return list[0]?.id ?? null;
 }
 export const getCurrentPublicAuctionId = unstable_cache(loadCurrentId, ["public-auction-current"], { revalidate: PUBLIC_REVALIDATE_SECONDS, tags: ["auction"] });
 
 // ---------- pool candidates ----------
-export interface Candidate { playerId: string; name: string; role: string; village: string; imageUrl: string | null; auctionStatus: string }
-/** Approved, active, unassigned season players not yet in this pool. Names only: no phone, address or email ever reach this list. */
+export interface Candidate {
+  playerId: string; name: string; role: string; village: string; imageUrl: string | null;
+  /** Why this player cannot be added right now, or null when they can. */
+  blockedReason: string | null;
+  /** True when the player has no season record yet: one is created automatically when they are added. */
+  needsEnrolment: boolean;
+}
+const CANDIDATE_LIMIT = 600;
+
+/**
+ * Every ACTIVE player on the player list, not just those registered for the season. Nobody registers for a particular
+ * auction: the administrator chooses from the whole list. Players who cannot be pooled right now are still returned, with the
+ * reason, so the screen can show them greyed out instead of making them vanish. Equality-only queries (no composite index).
+ * No phone, address or email is read or returned.
+ */
 export async function getEligibleCandidates(auction: Auction, inPool: ReadonlySet<string>): Promise<Candidate[]> {
-  const { listSeasonPlayers, getPlayersByIds } = await import("@/lib/repositories/players");
-  const items: Awaited<ReturnType<typeof listSeasonPlayers>>["items"] = [];
-  let after: string | null = null;
-  for (let i = 0; i < 5; i++) {
-    const page: Awaited<ReturnType<typeof listSeasonPlayers>> = await listSeasonPlayers({ seasonId: auction.seasonId, teamId: null, registrationStatus: "approved", participationStatus: "active", after, limit: 100 });
-    items.push(...page.items);
-    if (!page.nextCursor) break;
-    after = page.nextCursor;
-  }
-  const free = items.filter((s) => !inPool.has(s.playerId) && s.auctionStatus !== "sold" && !(s.auctionStatus === "in_pool" && s.auctionId && s.auctionId !== auction.id));
-  const profiles = new Map((await getPlayersByIds(free.map((s) => s.playerId))).map((p) => [p.id, p]));
-  return free.flatMap((s) => {
-    const p = profiles.get(s.playerId);
-    return p && p.status === "active" ? [{ playerId: s.playerId, name: p.fullName, role: p.playingRole, village: p.village, imageUrl: p.profileImageUrl, auctionStatus: s.auctionStatus }] : [];
-  }).sort((a, b) => a.name.localeCompare(b.name));
+  const { playersCol, toPlayer, seasonPlayersCol, toSeasonPlayer } = await import("@/lib/repositories/players");
+  const [playerDocs, spDocs] = await Promise.all([
+    playersCol().where("status", "==", "active").limit(CANDIDATE_LIMIT).get(),
+    seasonPlayersCol().where("seasonId", "==", auction.seasonId).limit(CANDIDATE_LIMIT * 2).get(),
+  ]);
+  const seasonRecords = new Map(spDocs.docs.map(toSeasonPlayer).filter((x): x is NonNullable<typeof x> => x !== null).map((x) => [x.playerId, x]));
+  const otherIds = [...new Set([...seasonRecords.values()].filter((x) => x.auctionStatus === "in_pool" && x.auctionId && x.auctionId !== auction.id).map((x) => x.auctionId as string))];
+  const others = new Map((await Promise.all(otherIds.map((id) => getAuction(id)))).filter((x): x is Auction => x !== null).map((x) => [x.id, x]));
+  return playerDocs.docs.map(toPlayer).filter((p): p is NonNullable<typeof p> => p !== null && !inPool.has(p.id)).map((p) => {
+    const sp = seasonRecords.get(p.id) ?? null;
+    const other = sp?.auctionId ? others.get(sp.auctionId) : null;
+    const blockedReason = poolIneligibility({
+      enrolled: Boolean(sp), registrationStatus: sp?.registrationStatus ?? "", participationStatus: sp?.participationStatus ?? "", teamId: sp?.teamId ?? null,
+      auctionStatus: sp?.auctionStatus ?? "not_listed", playerStatus: p.status, alreadyInThisPool: false,
+      inOtherActiveAuction: Boolean(sp && sp.auctionStatus === "in_pool" && sp.auctionId && sp.auctionId !== auction.id && other && !isFinished(other.status)), category: p.playingRole,
+    }, auction.rules);
+    return { playerId: p.id, name: p.fullName, role: p.playingRole, village: p.village, imageUrl: p.profileImageUrl, blockedReason, needsEnrolment: !sp };
+  }).sort((x, y) => Number(Boolean(x.blockedReason)) - Number(Boolean(y.blockedReason)) || x.name.localeCompare(y.name));
 }

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { AuctionForm } from "@/components/admin/auction/auction-form";
-import { BackLink, LoadError, load, PageTitle } from "@/components/admin/league/page-kit";
+import { BackLink, LoadError, loadFound, PageTitle } from "@/components/admin/league/page-kit";
 import { requirePagePermission } from "@/lib/auth/guard";
 import { isFinished } from "@/domain/auction-rules";
 import { getAuction } from "@/lib/repositories/auctions";
@@ -14,8 +14,12 @@ export default async function AuctionSettingsPage({ params }: { params: Promise<
   const { id } = await params;
   const { user, allowed } = await requirePagePermission("auction:setup");
   if (!allowed) return <AccessDenied />;
-  const data = user.preview ? null : await load(async () => ({ auction: await getAuction(id), seasons: await listSeasons(), tournaments: await listTournaments({}) }));
-  if (data && !data.auction) notFound();
+  const res = user.preview ? ({ status: "error" } as const) : await loadFound(async () => {
+    const auction = await getAuction(id);
+    return auction ? { auction, seasons: await listSeasons(), tournaments: await listTournaments({}) } : null;
+  });
+  if (res.status === "missing") notFound();
+  const data = res.status === "ok" ? res.data : null;
   return (
     <div className="mx-auto max-w-4xl">
       <BackLink href={`/admin/auctions/${id}`}>Back to auction</BackLink>

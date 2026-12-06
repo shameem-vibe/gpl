@@ -86,6 +86,7 @@ export const bidSchema = z.object({
   requestKey: z.string().regex(BID_KEY_PATTERN, "Invalid request key."),
 }).strict();
 export const sellSchema = lotRefSchema.extend({ expectedBidCount: count("Bid count", 1, 10_000), teamId: idSchema, amount: money("Amount", 1) }).strict();
+export const undoSaleSchema = lotRefSchema.extend({ reason: text(5, 200, "Reason") }).strict();
 export const reopenSchema = z.object({ playerId: idSchema }).strict();
 export const cancelRoundSchema = lotRefSchema.extend({ reason: text(3, 200, "Reason") }).strict();
 

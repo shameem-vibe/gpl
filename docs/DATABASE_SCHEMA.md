@@ -210,6 +210,6 @@ All money is an integer number of taka. Dates are ISO strings (Bangladesh time i
 
 **Why no `auctionResults` collection.** Results are derived from sold `auctionPlayers` (ordered by `soldSeq`) and `auctionTeams`; a second copy could drift from the money it describes. **Why bidder identity is not public.** Bids are server-only so uid and role never reach a browser.
 
-**Indexes added** (`firebase/firestore.indexes.json`): `auctions (publicVisible asc, scheduledAt desc)` for the public "current auction" query; `bids (auctionPlayerId asc, seq desc)` for per-player bid history. Other queries are equality-only on one or two fields (auto-indexed).
+**Indexes** (`firebase/firestore.indexes.json`; since the follow-up fix the application no longer depends on these two, they are harmless if already deployed): `auctions (publicVisible asc, scheduledAt desc)` for the public "current auction" query; `bids (auctionPlayerId asc, seq desc)` for per-player bid history. Other queries are equality-only on one or two fields (auto-indexed).
 
-**Audit actions added:** auction.create, update, status_change, team_add, team_update, team_remove, purse_adjust, pool_add, pool_update, pool_remove, lot_select, round_cancel, sold, unsold, reopen (target type `auction`).
+**Audit actions added:** auction.create, update, status_change, team_add, team_update, team_remove, purse_adjust, pool_add, pool_update, pool_remove, lot_select, round_cancel, sold, unsold, reopen, sale_undo (target type `auction`).

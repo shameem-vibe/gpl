@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Download } from "lucide-react";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { AuctionTabs, LotStatusBadge, Money, RunStatusBadge } from "@/components/admin/auction/auction-bits";
-import { BackLink, LoadError, load, PageTitle } from "@/components/admin/league/page-kit";
+import { BackLink, LoadError, loadFound, PageTitle } from "@/components/admin/league/page-kit";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -20,11 +20,12 @@ export default async function AuctionReportsPage({ params }: { params: Promise<{
   const { id } = await params;
   const { user, allowed } = await requirePagePermission("auction:read");
   if (!allowed) return <AccessDenied />;
-  const data = user.preview ? null : await load(async () => {
+  const res = user.preview ? ({ status: "error" } as const) : await loadFound(async () => {
     const d = await getReportData(id);
     return d ? { ...d, events: await listEvents(id, 25) } : null;
   });
-  if (data === null && !user.preview) notFound();
+  if (res.status === "missing") notFound();
+  const data = res.status === "ok" ? res.data : null;
   const names = new Map((data?.teams ?? []).map((t) => [t.teamId, t.name]));
   const r = data?.report;
   return (

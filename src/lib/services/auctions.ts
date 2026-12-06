@@ -8,7 +8,7 @@ import {
   auctionNoteRef, auctionPlayerRef, auctionRef, auctionsCol, auctionTeamRef, eventRef, listAuctionPlayers, listAuctionTeams,
   toAuction, toAuctionPlayer, toAuctionTeam,
 } from "@/lib/repositories/auctions";
-import { playerRef, seasonPlayerRef, toPublicProfile, toSeasonPlayer } from "@/lib/repositories/players";
+import { playerRef, seasonPlayerRef, toPlayer, toSeasonPlayer } from "@/lib/repositories/players";
 import { seasonRef, toSeason } from "@/lib/repositories/seasons";
 import { seasonTeamRef, teamRef, toSeasonTeam, toTeam } from "@/lib/repositories/teams";
 import { toTournament } from "@/lib/repositories/tournaments";
@@ -100,8 +100,8 @@ export async function changeAuctionStatus(actor: AdminUser, id: string, to: Extr
 }
 
 /** After a cancellation, players that never sold go back to "not listed" so they can join another auction. Idempotent. */
-export async function releasePool(auctionId: string): Promise<void> {
-  const players = (await listAuctionPlayers(auctionId)).filter((p) => p.status !== "sold");
+export async function releasePool(auctionId: string, only?: readonly string[]): Promise<void> {
+  const players = (await listAuctionPlayers(auctionId)).filter((p) => p.status !== "sold" && (!only || only.includes(p.status)));
   for (let i = 0; i < players.length; i += 200) {
     const batch = adminDb().batch();
     for (const p of players.slice(i, i + 200)) {
@@ -191,6 +191,9 @@ export async function addPoolPlayers(actor: AdminUser, id: string, input: AddPla
   return adminDb().runTransaction(async (tx) => {
     const a = await loadAuction(tx, id);
     if (!isSetupOpen(a.status)) throw conflict("Players can only be added to the pool before the auction starts.");
+    const season = toSeason(await tx.get(seasonRef(a.seasonId)));
+    if (!season) throw notFound("Season");
+    if (isSeasonStructureLocked(season.status)) throw conflict("This season is completed or archived.");
     const ids = input.playerIds;
     const [spSnaps, pSnaps, apSnaps] = await Promise.all([
       tx.getAll(...ids.map((p) => seasonPlayerRef(seasonPlayerId(a.seasonId, p)))),
@@ -203,30 +206,41 @@ export async function addPoolPlayers(actor: AdminUser, id: string, input: AddPla
     if (otherIds.length) (await tx.getAll(...otherIds.map(auctionRef))).forEach((s, i) => others.set(otherIds[i]!, toAuction(s)));
 
     const added: string[] = [], skipped: AddPlayersResult["skipped"] = [];
-    const plans: { pid: string; profile: NonNullable<ReturnType<typeof toPublicProfile>>; category: Auction["rules"]["allowedCategories"][number]; basePrice: number }[] = [];
+    const plans: { pid: string; player: NonNullable<ReturnType<typeof toPlayer>>; enrolled: boolean; category: Auction["rules"]["allowedCategories"][number]; basePrice: number }[] = [];
     ids.forEach((pid, i) => {
-      const sp = sps[i] ?? null, profile = toPublicProfile(pSnaps[i]!);
-      const category = input.category ?? profile?.playingRole ?? "batsman";
+      const sp = sps[i] ?? null, player = toPlayer(pSnaps[i]!);
+      if (!player) { skipped.push({ playerId: pid, reason: "Player not found." }); return; }
+      const category = input.category ?? player.playingRole;
       const other = sp?.auctionId ? others.get(sp.auctionId) : null;
       const reason = poolIneligibility({
         enrolled: Boolean(sp), registrationStatus: sp?.registrationStatus ?? "", participationStatus: sp?.participationStatus ?? "", teamId: sp?.teamId ?? null,
-        auctionStatus: sp?.auctionStatus ?? "not_listed", playerStatus: profile?.status ?? null, alreadyInThisPool: apSnaps[i]!.exists,
+        auctionStatus: sp?.auctionStatus ?? "not_listed", playerStatus: player.status, alreadyInThisPool: apSnaps[i]!.exists,
         inOtherActiveAuction: Boolean(sp && sp.auctionStatus === "in_pool" && sp.auctionId && sp.auctionId !== id && other && !isFinished(other.status)), category,
       }, a.rules);
       const basePrice = input.basePrice ?? a.rules.categoryBasePrices[category] ?? a.rules.minBasePrice;
-      if (!reason && basePrice < a.rules.minBasePrice) { skipped.push({ playerId: pid, reason: `Base price is below the minimum (${a.rules.minBasePrice}).` }); return; }
-      if (reason || !profile) { skipped.push({ playerId: pid, reason: reason ?? "Player not found." }); return; }
-      plans.push({ pid, profile, category, basePrice });
+      if (reason) { skipped.push({ playerId: pid, reason }); return; }
+      if (basePrice < a.rules.minBasePrice) { skipped.push({ playerId: pid, reason: `Base price is below the minimum (${a.rules.minBasePrice}).` }); return; }
+      plans.push({ pid, player, enrolled: Boolean(sp), category, basePrice });
     });
 
     let stats = a.stats;
     plans.forEach((p, n) => {
       tx.create(auctionPlayerRef(auctionPlayerId(id, p.pid)), {
-        auctionId: id, seasonId: a.seasonId, playerId: p.pid, name: p.profile.fullName, imageUrl: p.profile.profileImageUrl, village: p.profile.village, role: p.profile.playingRole,
-        battingStyle: p.profile.battingStyle, bowlingStyle: p.profile.bowlingStyle, category: p.category, basePrice: p.basePrice, order: a.stats.total + n + 1, priority: false,
+        auctionId: id, seasonId: a.seasonId, playerId: p.pid, name: p.player.fullName, imageUrl: p.player.profileImageUrl, village: p.player.village, role: p.player.playingRole,
+        battingStyle: p.player.battingStyle, bowlingStyle: p.player.bowlingStyle, category: p.category, basePrice: p.basePrice, order: a.stats.total + n + 1, priority: false,
         status: "pending", round: 0, reentries: 0, soldToTeamId: null, soldPrice: null, soldSeq: null, bidCount: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
       });
-      tx.update(seasonPlayerRef(seasonPlayerId(a.seasonId, p.pid)), { auctionStatus: "in_pool", auctionId: id, updatedAt: serverTimestamp(), updatedBy: actor.uid });
+      const spRef = seasonPlayerRef(seasonPlayerId(a.seasonId, p.pid));
+      if (p.enrolled) {
+        tx.update(spRef, { auctionStatus: "in_pool", auctionId: id, updatedAt: serverTimestamp(), updatedBy: actor.uid });
+      } else {
+        // The administrator chose this player for the auction: that is the approval. The season record the squad needs is created here.
+        tx.create(spRef, {
+          seasonId: a.seasonId, playerId: p.pid, teamId: null, jerseyNumber: p.player.jerseyNumber, registrationStatus: "approved", participationStatus: "active",
+          auctionStatus: "in_pool", auctionId: id, createdAt: serverTimestamp(), createdBy: actor.uid, updatedAt: serverTimestamp(), updatedBy: actor.uid, schemaVersion: 1,
+        });
+        auditIn(tx, { actor: actorOf(actor), action: "player.season_enroll", targetType: "seasonPlayer", targetId: spRef.id, summary: `Enrolled ${p.player.fullName} in ${season.name} (added to the pool of "${a.name}")` });
+      }
       stats = moveStats(stats, null, "pending");
       added.push(p.pid);
     });

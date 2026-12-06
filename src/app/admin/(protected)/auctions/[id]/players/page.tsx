@@ -3,7 +3,7 @@ import { Search } from "lucide-react";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { AuctionTabs, LotStatusBadge, Money, RunStatusBadge } from "@/components/admin/auction/auction-bits";
 import { AddPlayersButton, PoolRowActions } from "@/components/admin/auction/pool-controls";
-import { BackLink, FilterBar, LoadError, load, PageTitle } from "@/components/admin/league/page-kit";
+import { BackLink, FilterBar, LoadError, loadFound, PageTitle } from "@/components/admin/league/page-kit";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,6 @@ import { isRunning, isSetupOpen } from "@/domain/auction-rules";
 import { can } from "@/domain/permissions";
 import { requirePagePermission } from "@/lib/auth/guard";
 import { CATEGORY_LABELS, LOT_STATUS_LABELS } from "@/lib/constants/auction";
-import { getEligibleCandidates } from "@/lib/repositories/auction-views";
 import { getAuction, getNotes, listAuctionPlayers } from "@/lib/repositories/auctions";
 import { poolListQuerySchema } from "@/lib/validation/auction";
 import { AUCTION_CATEGORIES, LOT_STATUSES } from "@/types/auction";
@@ -27,14 +26,14 @@ export default async function AuctionPoolPage({ params, searchParams }: { params
   const parsed = poolListQuerySchema.safeParse(Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, v || undefined])));
   const f = parsed.success ? parsed.data : {};
   const setup = can(user.role, "auction:setup");
-  const data = user.preview ? null : await load(async () => {
+  const res = user.preview ? ({ status: "error" } as const) : await loadFound(async () => {
     const auction = await getAuction(id);
     if (!auction) return null;
     const players = await listAuctionPlayers(id);
-    const [notes, candidates] = await Promise.all([getNotes(players.map((p) => p.id)), setup && isSetupOpen(auction.status) ? getEligibleCandidates(auction, new Set(players.map((p) => p.playerId))) : Promise.resolve([])]);
-    return { auction, players, notes, candidates };
+    return { auction, players, notes: await getNotes(players.map((p) => p.id)) };
   });
-  if (data === null && !user.preview) notFound();
+  if (res.status === "missing") notFound();
+  const data = res.status === "ok" ? res.data : null;
   const a = data?.auction;
   const q = (f.q ?? "").toLowerCase();
   const rows = (data?.players ?? []).filter((p) => (!q || p.name.toLowerCase().includes(q)) && (!f.status || p.status === f.status) && (!f.category || p.category === f.category));
@@ -44,7 +43,7 @@ export default async function AuctionPoolPage({ params, searchParams }: { params
       {!a ? <div className="mt-6"><LoadError preview={user.preview} /></div> : (
         <>
           <PageTitle title={a.name} badges={<RunStatusBadge status={a.status} />} description="Players who will go under the hammer. Only names, roles and base prices are shown publicly; notes and contact details never leave the admin area."
-            actions={setup && isSetupOpen(a.status) ? <AddPlayersButton auctionId={a.id} candidates={data!.candidates} categories={a.rules.allowedCategories} /> : null} />
+            actions={setup && isSetupOpen(a.status) ? <AddPlayersButton auctionId={a.id} categories={a.rules.allowedCategories} /> : null} />
           <AuctionTabs id={a.id} active="/players" />
           <FilterBar>
             <Input name="q" defaultValue={f.q ?? ""} placeholder="Search players" aria-label="Search players" className="w-52" />
