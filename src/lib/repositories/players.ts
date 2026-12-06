@@ -103,6 +103,7 @@ export function toSeasonPlayer(d: DocumentSnapshot<DocumentData>): SeasonPlayer 
     registrationStatus: oneOf(REGISTRATION_STATUSES, x.registrationStatus, "pending"),
     participationStatus: oneOf(PARTICIPATION_STATUSES, x.participationStatus, "active"),
     auctionStatus: oneOf(AUCTION_STATUSES, x.auctionStatus, "not_listed"),
+    auctionId: strOrNull(x.auctionId),
     createdAt: iso(x.createdAt),
     updatedAt: iso(x.updatedAt),
   };

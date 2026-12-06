@@ -28,10 +28,10 @@ describe("permissions", () => {
 
   // Full matrix, so any change to a role is a deliberate, visible test edit.
   const expected: Record<Exclude<Role, "superAdmin">, Permission[]> = {
-    admin: ["dashboard:view", "league:read", "seasons:manage", "tournaments:manage", "matches:manage", "scoring:write", "scoring:correct", "commentary:write", "teams:manage", "players:manage", "registrations:review", "content:manage", "streams:manage", "sponsors:manage"],
+    admin: ["dashboard:view", "league:read", "seasons:manage", "tournaments:manage", "matches:manage", "scoring:write", "scoring:correct", "commentary:write", "teams:manage", "players:manage", "registrations:review", "auction:read", "auction:setup", "content:manage", "streams:manage", "sponsors:manage"],
     scorer: ["dashboard:view", "league:read", "scoring:write", "commentary:write"],
     editor: ["dashboard:view", "league:read", "content:manage", "streams:manage", "sponsors:manage", "commentary:write"],
-    auctionManager: ["dashboard:view", "league:read", "auction:manage", "auction:bid"],
+    auctionManager: ["dashboard:view", "league:read", "auction:read", "auction:manage", "auction:bid"],
   };
   for (const [role, perms] of Object.entries(expected) as [keyof typeof expected, Permission[]][]) {
     it(`${role} has exactly the documented permissions`, () => {

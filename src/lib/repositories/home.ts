@@ -1,4 +1,5 @@
 import type { AuctionSummary } from "@/types/domain";
+import { getCurrentPublicAuctionId, getPublicAuction } from "@/lib/repositories/auction-views";
 import type { PlayerPublicProfile, PublicTeam } from "@/types/league";
 import * as dev from "@/data/dev-data";
 import { isAdminConfigured } from "@/lib/firebase/admin";
@@ -54,11 +55,19 @@ export async function getHomeData(): Promise<HomeData> {
   let news: PublicNews[] = [];
   let sponsors: PublicSponsor[] = [];
   if (real) [videos, news, sponsors] = await Promise.all([getPublicVideoList(3), getPublicNewsList(3), getPublicSponsors()]);
-  const sample: SampleFlags = { season: !real, teams: !real, players: !real, matches: false, auction: true, videos: false, news: false, sponsors: false };
+  // Phase 6: the auction banner is real when an auction is public; with no public auction it is simply hidden (never faked).
+  let auction: AuctionSummary | null = real ? null : dev.sampleAuction;
+  if (real) {
+    const pa = await getCurrentPublicAuctionId().then((id) => (id ? getPublicAuction(id) : null)).catch(() => null);
+    if (pa && pa.status !== "completed") {
+      auction = { status: pa.status === "live" || pa.status === "paused" ? "live" : "upcoming", ...(pa.scheduledAt ? { startsAt: pa.scheduledAt } : {}), playersInPool: pa.stats.total - pa.stats.inactive, teams: pa.teams.length, purseBdt: pa.purseBdt };
+    }
+  }
+  const sample: SampleFlags = { season: !real, teams: !real, players: !real, matches: false, auction: !real, videos: false, news: false, sponsors: false };
   return {
     sample, isSample: sample.season || sample.teams || sample.players || sample.auction, season,
     live: matches.live[0] ?? null, upcoming: matches.upcoming, results: matches.results,
     teams, players,
-    auction: dev.sampleAuction, videos, news, sponsors,
+    auction, videos, news, sponsors,
   };
 }

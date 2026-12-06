@@ -15,12 +15,12 @@ export function AuctionBanner({ auction }: { auction: AuctionSummary | null }) {
     <div className="grid gap-8 rounded-lg border border-gold/30 bg-pitch-800 p-6 md:grid-cols-[1.2fr_1fr] md:p-10">
       <div>
         <Gavel className="h-9 w-9 text-gold" aria-hidden />
-        <h3 className="mt-3 text-4xl md:text-5xl">The GPL player auction</h3>
+        <h3 className="mt-3 text-4xl md:text-5xl">{auction.status === "live" ? "The GPL player auction is live" : "The GPL player auction"}</h3>
         <p className="mt-3 text-chalk-dim">
           {auction.startsAt ? `Starts ${formatDate(auction.startsAt)} at ${formatTime(auction.startsAt)}. ` : ""}
           Every team gets the same purse. Bids are checked on the server, so the highest valid bid always wins.
         </p>
-        <Button asChild className="mt-6"><Link href="/auction">Go to the auction</Link></Button>
+        <Button asChild className="mt-6"><Link href="/auction">{auction.status === "live" ? "Watch the auction" : "Go to the auction"}</Link></Button>
       </div>
       <dl className="grid content-center gap-4">
         {facts.map((f) => (

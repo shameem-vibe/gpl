@@ -7,7 +7,7 @@
 | 3 Core data | Seasons, tournaments, teams, players, squads, optional image links (no uploads), public league pages (**done, see below**). Public registration shipped in Phase 4 and news/videos/sponsors in Phase 5 | **League management implemented. Typecheck, lint, 270 unit tests and production build pass; emulator and real-Firebase checks pending (see below)** |
 | 4 Player registration | Public season-aware application form, application workflow and tracking, admin review, atomic approval into a permanent player + season participation, private photos, abuse protection (**see Phase 4 detail**) | **Implemented. Typecheck, lint, 402 unit tests and production build pass; emulator rules tests written but not run; real-Firebase and browser checks pending (see below)** |
 | 5 Match management and live scoring | News, videos, sponsors and YouTube streams (finished first, see below); match management, Playing XI, toss, ball-by-ball scoring engine, scorer console, live pages, scorecards, commentary, finalization, points table and net run rate (**see Phase 5 detail**) | **Implemented. Typecheck, lint, 655 unit/integration tests and the production build pass; Firestore rules emulator tests written but NOT run; real-Firebase and browser checks pending (see below)** |
-| 6 Auction | Lots, transactional bidding, purses, live room (reads `seasonPlayers.auctionStatus`, approved player pool from Phase 4) | Planned (not started) |
+| 6 Auction | Auction setup, team purses, player pool from approved season players, auctioneer-run live room with server-validated transactional bidding, atomic sale into the season squad, public live page, history, reports and CSV export (**see Phase 6 detail**) | **Implemented. Typecheck, lint, 877 unit/integration tests and the production build pass; Firestore rules emulator tests written but NOT run (no emulator download access); real-Firebase and browser checks pending (see below)** |
 | 7 Stats and history | Career stats, season archive, leaderboards | Planned |
 | 8 Hardening | SEO, performance, accessibility audit, nonce CSP, load tests, HTTP status for streamed not-found pages | Planned |
 | Unscheduled | Settings (admin). The page is an honest placeholder ("planned for a later release"). News, Videos, Sponsors, Streams and About were finished in Phase 5 | Settings not started |
@@ -98,3 +98,23 @@ Because items 1 and 2 are open, Phase 5 is marked implemented rather than "produ
 - Undo replays the whole match (one read per event, up to a few hundred). It is rare, so this is accepted.
 - Team names are copied onto a match when it is created or its teams change; renaming a team later does not rewrite old matches.
 - Public live data can be about 5 s stale on the polling fallback; listeners are near-instant.
+
+## Phase 6 detail (player auction and bidding)
+**Implemented**
+- Auction setup (`/admin/auctions`, `/create`, `/[id]`, `/settings`, `/teams`, `/players`, `/live`, `/reports`): draft -> scheduled -> ready -> live <-> paused -> completed (or cancelled). Rules (purse, increment, base prices, squad limits, category limits and allow-list, unsold re-entry) are configuration, locked once the auction starts. Descriptive fields stay editable.
+- Team purses: per-team starting purse, audited manual adjustments (reason required), derived remaining purse (`initial + adjustments - spent`), "maximum next bid" that keeps enough money to reach the minimum squad.
+- Player pool from existing approved season players (no second player database). Public-safe snapshot per lot; internal notes in a server-only document. Categories, base prices, order, priority, withdraw/unavailable/restore.
+- Live room: select next player, open bidding, register bids for a team, quick raise buttons, sell, mark unsold (no bids only), cancel round (voids bids), bring unsold players back, pause/resume/complete. Confirmation dialogs on sell, unsold, cancel, pause, start and complete.
+- Bidding engine (server, one Firestore transaction per bid): live status, lot open, team participation, increment, purse, squad and category limits, idempotency key, bid-count cap. Complete bid history kept (never deleted; superseded bids become `outbid`, cancelled rounds become `void`).
+- Sale (one transaction): lot, auction counters, team purse and category counters, season participation (`teamId`, `auctionStatus`), season squad size and squad history, winning bid, event log, audit entry. Idempotent by lot round number; re-checks purse and squad against current figures.
+- Public `/auction` and `/auction/[id]`: one Firestore listener on the public auction document, cached JSON route for the lists, polling fallback. Home page banner shows the real auction when one is public.
+- Reports: team summary, spending, category split, highest-priced, sold in purchase order, unsold, activity; CSV export (results, teams, unsold, all bids, activity) with formula-injection protection.
+
+**Not implemented / limitations**
+- **Team representatives** (own login, own team view, own bids) are not built; see the proposal in `docs/PROJECT_ARCHITECTURE.md`. Bids are registered by the auctioneer for the team.
+- **Undo of a sale** is not supported (a sale moves money and squad membership). Correct mistakes before selling (cancel the round); after a sale use a purse adjustment and the squad screen, and note it in the reason.
+- PDF export is not provided (CSV only; no existing export feature to match).
+- Overseas-player limits are not modelled (not applicable to GPL).
+- Squad edits made on the Squads screen while an auction is running are not blocked; the sale re-checks the real squad size and refuses if it no longer fits.
+- Firestore rules tests (`tests/rules/auction.rules.test.ts`) need the emulator; they were not executed during authoring.
+- No browser/projector walkthrough was possible in the authoring environment.

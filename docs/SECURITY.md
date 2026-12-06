@@ -55,13 +55,25 @@ The Phase 2 brief asks that the public can "submit permitted registration reques
 - **Content:** news text is plain text (no HTML, so no stored XSS); YouTube links are reduced to a validated 11-character id and embedded with `youtube-nocookie.com`; sponsor and image links must be https (no `javascript:` or `data:`) and open with `rel="noopener noreferrer sponsored"`; draft content is staff-only in the rules; sponsors changed from public-to-everyone to published-or-staff.
 - **Rules:** `firebase/firestore.rules` now covers `matches` and its subcollections (all writes denied). Rules tests for these are written; **they have not been run** (see below).
 
+## Implemented in Phase 6 (auction)
+- **Permissions**: `auction:read` (Super Admin, Admin, Auction Manager), `auction:setup` (Super Admin, Admin: create/configure, teams, purses, pool, draft/scheduled/ready/cancel), `auction:manage` (Super Admin, Auction Manager: start/pause/resume/complete, lots, sell, unsold, cancel round), `auction:bid` (Super Admin, Auction Manager). Scorer and Editor have none. Every route checks its permission on the server first; the matrix is tested for every role.
+- **No client money maths**: amounts are integers validated by Zod (whole taka, bounded), then re-validated by the pure rules engine inside the transaction. The client only sends team and amount; the server decides if the bid wins.
+- **Transactions**: every bid and sale is one Firestore transaction (read all, then write). Concurrent bids serialise; exactly one of two equal simultaneous bids is accepted (tested). A failed sale writes nothing (tested).
+- **Idempotency**: a bid's document id is the client's request key (16-64 chars). Replays return the original result without writing; reusing a key for a different bid is refused. Sell/unsold carry the lot round number, so a retry is a no-op and a stale click can never act on the next player.
+- **Stale-click protection**: sell requires the bid count, team and amount the auctioneer saw; if a bid arrived meanwhile the sale is refused.
+- **Privacy**: only `auctions/{id}` is publicly readable (and only if public and not draft/cancelled). It carries no staff identity or notes. Bids (bidder uid and role), events, per-team purses, pool and notes are server-only (rules deny all client access, even for staff). The public page reads a sanitised whitelist through `/api/public/auctions/{id}` (rate limited, cached 3s); purses appear only if the organisers enable it. Pool snapshots copy only name, photo link, village, role, styles; phone, address, email and date of birth are never copied.
+- **Audit**: create, update, every status change, team add/update/remove, purse adjustment (reason), pool changes, sold, unsold, round cancel and re-entry are in the audit log. Individual bids are not audit-logged (volume); they are in the immutable bid history with bidder identity, and in the event log.
+- **Exports**: CSV only for `auction:read`, `no-store`, `nosniff`, cells starting with `= + - @` are neutralised; internal notes are never exported.
+- **Team-private data**: no team-representative role exists, so there is no cross-team access path to test. Team purses are not exposed to other teams or the public unless the organisers enable public purses.
+- Tests: `tests/unit/auction-api-authorization.test.ts` (all routes x all roles, anonymous, cross-origin, malformed ids, strict bodies), `tests/unit/auction-services.test.ts` (bidding, sales, concurrency, rollback, privacy of the public shape), `tests/rules/auction.rules.test.ts` (emulator; not run).
+
 ## Planned (by phase)
 - P2 follow-ups: shared rate-limit store; MFA for Super Admins (Firebase Auth multi-factor requires Identity Platform, check pricing).
 - P3 remaining (registration/news/sponsors): public registration endpoint with Zod, honeypot + Turnstile, per-IP limits, HTML sanitisation for news. (League data and image uploads shipped in Phase 3; uploads use Firebase Storage, not Cloudinary.)
-- P6: bids in Firestore transactions (lot status, min increment, purse, squad limit, audit entry).
 - P8 (Hardening): nonce-based CSP (remove `unsafe-inline`), dependency audit, load and abuse tests.
 
 ## Known limitations
+- Auction: audience size drives Firestore read cost. Each bid updates the one public auction document, which every open viewer's listener re-reads. Spark allows 50,000 reads a day: about 60 viewers x 700 updates is ~42,000 reads. For a large crowd, move to Blaze or ask viewers to rely on the polling fallback. The admin room polls with a one-document check every 2.5 s (about 1,400 reads an hour per open room).
 - App Check enforcement is configured in the Firebase console after the site key exists.
 - Vercel Hobby has no WAF; rate limiting is application-level and in-memory per serverless instance (best effort, not a hard guarantee). Firebase Auth throttles password attempts independently.
 - The Firebase web API key in client config is a public identifier, not a secret. Restrict it to your domains (Google Cloud Console -> Credentials -> HTTP referrers) and enable App Check.

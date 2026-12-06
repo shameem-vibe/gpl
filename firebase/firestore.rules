@@ -33,23 +33,27 @@ service cloud.firestore {
       match /commentary/{id}  { allow read: if true; allow write: if false; }
     }
 
+    // ---- Auction (Phase 6) ----
+    // ONE public document per auction: `auctions/{id}` (settings, the player on the block, the highest bid, counters). It carries
+    // no staff identity, no notes and no purses. Drafts and cancelled auctions, and auctions not marked public, are readable only by
+    // the roles that run auctions. Everything else is server-only: bids (bidder identity), events, per-team purses, the player pool
+    // and internal notes. The public site reads those through /api/public/auctions/{id}, which returns a sanitised whitelist.
+    // Subcollections (bids, events) are unlisted -> denied. ALL writes are server-only.
+    function runsAuctions() { return role() in ['superAdmin', 'admin', 'auctionManager']; }
+    match /auctions/{aid} {
+      allow read: if (resource.data.publicVisible == true && resource.data.status in ['scheduled', 'ready', 'live', 'paused', 'completed']) || runsAuctions();
+      allow write: if false;
+    }
+    match /auctionTeams/{id}   { allow read, write: if false; }
+    match /auctionPlayers/{id} { allow read, write: if false; }
+    match /auctionNotes/{id}   { allow read, write: if false; }
+
     // ---- Public reference data ----
     match /seasons/{sid} {
       allow read: if true;
       allow write: if false;
 
       // (Phase 1 proposed seasons/{sid}/squads here. Squads are now seasonPlayers/seasonTeams, so that unused rule was removed.)
-
-      match /auctions/{aid} {
-        allow read: if true;
-        allow write: if false;
-        match /lots/{lotId} {
-          allow read: if true;
-          allow write: if false;
-          match /bids/{bidId} { allow read: if true; allow write: if false; }
-        }
-        match /purses/{teamId} { allow read: if true; allow write: if false; }
-      }
 
       // Contains phone numbers and other personal data: never readable by clients.
       match /registrations/{rid} { allow read, write: if false; }

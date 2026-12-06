@@ -1,0 +1,115 @@
+"use client";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Field, firstIssue, useMutation } from "@/components/admin/league/form-kit";
+import { CATEGORY_LABELS } from "@/lib/constants/auction";
+import { apiRequest } from "@/lib/client/api";
+import { updatePoolPlayerSchema } from "@/lib/validation/auction";
+import { AUCTION_CATEGORIES, type AuctionCategory, type LotStatus } from "@/types/auction";
+
+export interface CandidateRow { playerId: string; name: string; role: string; village: string }
+
+export function AddPlayersButton({ auctionId, candidates, categories }: { auctionId: string; candidates: CandidateRow[]; categories: AuctionCategory[] }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [category, setCategory] = useState("");
+  const [price, setPrice] = useState("");
+  const [skipped, setSkipped] = useState<{ playerId: string; reason: string }[]>([]);
+  const { pending, error, setError, run } = useMutation();
+  const shown = useMemo(() => candidates.filter((c) => `${c.name} ${c.village}`.toLowerCase().includes(q.trim().toLowerCase())), [candidates, q]);
+  const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  async function submit() {
+    setSkipped([]);
+    const ids = [...picked].slice(0, 50);
+    if (!ids.length) return setError("Choose at least one player.");
+    const body: Record<string, unknown> = { playerIds: ids };
+    if (category) body.category = category;
+    if (price.trim()) body.basePrice = Number(price);
+    await run(() => apiRequest<{ added: string[]; skipped: { playerId: string; reason: string }[] }>("POST", `/api/admin/auctions/${auctionId}/players`, body), (r) => {
+      const res = r as { added: string[]; skipped: { playerId: string; reason: string }[] };
+      setPicked(new Set()); setSkipped(res.skipped); if (!res.skipped.length) setOpen(false);
+    });
+  }
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setError(null); setSkipped([]); } }}>
+      <DialogTrigger asChild><Button><Plus className="h-4 w-4" aria-hidden />Add players</Button></DialogTrigger>
+      <DialogContent title="Add players to the pool" description="Approved, active players who are not in a squad. Up to 50 at a time." className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <div className="space-y-4">
+          <Input aria-label="Search players" placeholder="Search by name or village" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="flex items-center justify-between text-sm text-chalk-mute">
+            <span>{picked.size} selected{picked.size > 50 ? " (only the first 50 are added)" : ""}</span>
+            <span className="flex gap-3"><button type="button" className="text-gold hover:underline" onClick={() => setPicked(new Set(shown.slice(0, 50).map((c) => c.playerId)))}>Select shown</button><button type="button" className="hover:underline" onClick={() => setPicked(new Set())}>Clear</button></span>
+          </div>
+          <ul className="max-h-64 divide-y divide-chalk/10 overflow-y-auto rounded-md border border-chalk/10">
+            {shown.length === 0 ? <li className="p-4 text-center text-chalk-mute">No eligible players found.</li> : shown.map((c) => (
+              <li key={c.playerId}><label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-pitch-800/60">
+                <input type="checkbox" className="h-4 w-4 accent-gold" checked={picked.has(c.playerId)} onChange={() => toggle(c.playerId)} />
+                <span className="min-w-0 flex-1 truncate">{c.name}<span className="ml-2 text-xs text-chalk-mute">{c.village}</span></span><span className="text-xs text-chalk-dim">{c.role.replace("_", "-")}</span>
+              </label></li>
+            ))}
+          </ul>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="ap-cat" label="Category" hint="Default: the player's own role."><Select id="ap-cat" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Player&apos;s role</option>{categories.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</Select></Field>
+            <Field id="ap-price" label="Base price (৳)" hint="Default: the category price."><Input id="ap-price" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
+          </div>
+          {skipped.length ? <Alert variant="info"><p className="font-medium">Some players were not added:</p><ul className="mt-1 list-disc pl-5">{skipped.map((s) => <li key={s.playerId}>{candidates.find((c) => c.playerId === s.playerId)?.name ?? s.playerId}: {s.reason}</li>)}</ul></Alert> : null}
+          {error ? <Alert variant="error">{error}</Alert> : null}
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>Close</Button><Button onClick={submit} disabled={pending || picked.size === 0}>{pending ? "Adding…" : `Add ${Math.min(picked.size, 50)} player${picked.size === 1 ? "" : "s"}`}</Button></div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function PoolRowActions({ auctionId, p, setupOpen, running }: {
+  auctionId: string; running: boolean; setupOpen: boolean;
+  p: { playerId: string; name: string; category: AuctionCategory; basePrice: number; order: number; priority: boolean; status: LotStatus; notes: string };
+}) {
+  const [dlg, setDlg] = useState<"edit" | "remove" | null>(null);
+  const [v, setV] = useState({ category: p.category, basePrice: String(p.basePrice), order: String(p.order), priority: p.priority, notes: p.notes });
+  const { pending, error, setError, run } = useMutation();
+  const url = `/api/admin/auctions/${auctionId}/players/${p.playerId}`;
+  const editable = setupOpen || running;
+  const changeStatus = (status: "pending" | "withdrawn" | "unavailable") => run(() => apiRequest("PATCH", url, { status }));
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const body: Record<string, unknown> = { order: Number(v.order), priority: v.priority, notes: v.notes };
+    if (setupOpen) { body.category = v.category; body.basePrice = Number(v.basePrice); }
+    const parsed = updatePoolPlayerSchema.safeParse(body);
+    if (!parsed.success) return setError(firstIssue(parsed));
+    await run(() => apiRequest("PATCH", url, parsed.data), () => setDlg(null));
+  }
+  const avail = ["pending", "withdrawn", "unavailable"].includes(p.status) && running;
+  return (
+    <div className="flex justify-end gap-1.5">
+      {avail && p.status === "pending" ? <><Button size="sm" variant="outline" disabled={pending} onClick={() => changeStatus("withdrawn")}>Withdraw</Button><Button size="sm" variant="outline" disabled={pending} onClick={() => changeStatus("unavailable")}>Unavailable</Button></> : null}
+      {avail && p.status !== "pending" ? <Button size="sm" variant="outline" disabled={pending} onClick={() => changeStatus("pending")}>Restore</Button> : null}
+      {editable ? <Button size="sm" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => { setError(null); setV({ category: p.category, basePrice: String(p.basePrice), order: String(p.order), priority: p.priority, notes: p.notes }); setDlg("edit"); }}><Pencil className="h-4 w-4" aria-hidden /></Button> : null}
+      {setupOpen ? <Button size="sm" variant="ghost" aria-label={`Remove ${p.name}`} onClick={() => { setError(null); setDlg("remove"); }}><Trash2 className="h-4 w-4" aria-hidden /></Button> : null}
+      <Dialog open={dlg === "edit"} onOpenChange={(o) => !o && setDlg(null)}>
+        <DialogContent title={p.name} description={setupOpen ? "Pool settings for this auction." : "Category and base price are locked while the auction is running."}>
+          <form onSubmit={save} className="space-y-4" noValidate>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field id="e-cat" label="Category"><Select id="e-cat" value={v.category} onChange={(e) => setV((x) => ({ ...x, category: e.target.value as AuctionCategory }))} disabled={!setupOpen || pending}>{AUCTION_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</Select></Field>
+              <Field id="e-base" label="Base price (৳)"><Input id="e-base" inputMode="numeric" value={v.basePrice} onChange={(e) => setV((x) => ({ ...x, basePrice: e.target.value }))} disabled={!setupOpen || pending} /></Field>
+              <Field id="e-order" label="Order" hint="Lower numbers come up first."><Input id="e-order" inputMode="numeric" value={v.order} onChange={(e) => setV((x) => ({ ...x, order: e.target.value }))} disabled={pending} /></Field>
+              <label className="flex items-center gap-2 pt-7 text-sm"><input type="checkbox" className="h-4 w-4 accent-gold" checked={v.priority} onChange={(e) => setV((x) => ({ ...x, priority: e.target.checked }))} />Priority player</label>
+            </div>
+            <Field id="e-notes" label="Internal notes" hint="Staff only. Never shown to the public."><Input id="e-notes" value={v.notes} onChange={(e) => setV((x) => ({ ...x, notes: e.target.value }))} disabled={pending} /></Field>
+            {error ? <Alert variant="error">{error}</Alert> : null}
+            <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setDlg(null)} disabled={pending}>Cancel</Button><Button type="submit" disabled={pending}>Save</Button></div>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog open={dlg === "remove"} onOpenChange={(o) => !o && setDlg(null)} title={`Remove ${p.name}?`} description="The player leaves the pool and can be added again later." confirmLabel="Remove" danger pending={pending} onConfirm={() => run(() => apiRequest("DELETE", url, {}), () => setDlg(null))} />
+      {error && dlg === "remove" ? <Alert variant="error">{error}</Alert> : null}
+    </div>
+  );
+}

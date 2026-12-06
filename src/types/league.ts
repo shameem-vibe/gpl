@@ -193,6 +193,8 @@ export interface SeasonPlayer {
   participationStatus: ParticipationStatus;
   /** Owned by the Phase 6 auction module. Phase 3 only stores the default. */
   auctionStatus: AuctionStatus;
+  /** Phase 6: the auction this player is pooled in / was sold in. Absent on older records (= null). */
+  auctionId?: string | null;
   createdAt: string | null;
   updatedAt: string | null;
 }

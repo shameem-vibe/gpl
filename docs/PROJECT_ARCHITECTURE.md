@@ -73,7 +73,9 @@ Every API mutation: assertSameOrigin -> requirePermission(p) -> Zod parse -> ser
 | tournaments:manage | ✔ | ✔ | | | |
 | league:read (view seasons, tournaments, teams, players, squads; no private details) | ✔ | ✔ | ✔ | ✔ | ✔ |
 | content:manage, streams:manage, sponsors:manage | ✔ | ✔ | | ✔ | |
-| auction:manage, auction:bid | ✔ | | | | ✔ |
+| auction:read (view auctions, pools, budgets, reports) | ✔ | ✔ | | | ✔ |
+| auction:setup (create/configure auctions, teams, purses, pool, pre-start status) | ✔ | ✔ | | | |
+| auction:manage, auction:bid (run the room, register bids, sell, unsold) | ✔ | | | | ✔ |
 | users:manage, settings:manage, audit:read | ✔ | | | | |
 
 Defined once in `src/domain/permissions.ts` (explicit allow-lists per role) and locked by a matrix test. Phase 2 narrowed Admin (no scoring or auction) compared with Phase 1, to follow least privilege.
@@ -157,3 +159,29 @@ Public match data is read through `public-matches.ts` (published matches only, w
 
 ### Standings
 `getPublicStandings` rebuilds the table on the server from the finalized results stored on matches (each result carries its own points and run/over figures). Sorting: points, wins, net run rate. Only league-stage matches count.
+
+## Auction (Phase 6)
+**Layers.** `src/domain/auction-rules.ts` (pure: lifecycle, purse maths, bid validation, readiness, pool eligibility, stats), `auction-reports.ts` (pure reports and CSV), `auction-public.ts` (browser-safe parsing of the listener document). `src/lib/services/auctions.ts` (setup) and `bidding.ts` (live: transactions). `src/lib/repositories/auctions.ts` (refs and mappers) and `auction-views.ts` (admin state, public view, reports, exports). Routes under `src/app/api/admin/auctions/**` and `src/app/api/public/auctions/[id]`.
+
+**Reuse.** The pool links to existing `seasonPlayers` (eligibility: approved, active, unassigned, not sold, not in another active auction). A sale runs the existing `planAdd` squad rule, then updates `seasonPlayers.teamId`, `seasonTeams.squadSize` and the squad history, exactly as the Squads screen does. Teams join from `seasonTeams`. Purses live only in `auctionTeams`.
+
+**Lifecycle.** `draft -> scheduled -> ready -> live <-> paused -> completed`; `cancelled` from draft, scheduled, ready or paused. Setup (rules, teams, pool structure) is open only in draft/scheduled/ready. Start requires: at least two teams, at least one open player, purses that cover the minimum squad, consistent rules.
+
+**Bidding workflow.** Auctioneer selects a pending player (`current.phase = "ready"`, shown publicly), opens bidding (`"bidding"`), registers bids for teams, then sells (to the highest bid) or, with no bids, marks unsold; a round with bids can be cancelled (bids void, player returns to pending). One lot at a time. `current.round` (global lot counter) is carried by every action.
+
+**Bid validation (server, inside the transaction).** Auction live (not paused), lot open and the same round/player, team in the auction, bid count under 300, team not already leading, category limit, squad space, first bid >= base price, later bids >= current + increment, amount <= `maxAllowedBid`.
+
+**Purse calculation.** `remaining = initial + adjustments - spent`. `maxAllowedBid = remaining - max(0, minSquad - (squadCount + 1)) x minBasePrice`; null if the squad is full, the category limit is reached or the result is below the minimum base price. `squadCount = squadStart (retained players when the team joined) + playersBought`.
+
+**Sold-player transaction.** Reads auction, lot, team, season player, season team, season, winning bid (and squad-mates for the jersey check); validates; then writes lot, auction, team, winning bid, season player, season team, squad history, event and audit in one commit. Retry of a completed sale returns `alreadySold`.
+
+**Cloud Functions.** None. The project stays on the free Spark plan, so trusted server code is Next.js Route Handlers with the Admin SDK (see Free-tier decisions). Nothing here needs a trigger; counters are updated in the same transaction as the change.
+
+**Real-time.** Public viewers hold one listener on `auctions/{id}` (config, current lot, highest bid, counters). Sold/unsold lists, team totals and optional purses come from the cached JSON route, re-fetched when the sale counter or status changes. The admin room polls `/state?since=<eventSeq>` (one document read when idle).
+
+### Proposal: team representatives (NOT implemented)
+1. Add role `teamRep` and a custom claim `teamId` (set only by the server when a Super Admin invites the user, stored in `users/{uid}`; never accepted from the client). Add it to `Role`, `ROLES`, the rules' `isStaff()` exclusion, and the Users screen.
+2. New permission `auction:bid:own`. A route `/api/team/auctions/[id]/bid` loads the actor, reads `teamId` from the verified session, ignores any client-supplied team, and calls the same `placeBid` with that team. Enabled per auction by a new `rules.allowTeamBidding` flag (locked at start).
+3. Read access: a server page `/team/auction` showing only that team's `auctionTeams` doc and purchases; rules keep `auctionTeams` server-only.
+4. Tests to add: a rep cannot bid for another team, cannot sell/unsold/adjust, cannot read another team's purse, a bid is refused when `allowTeamBidding` is off.
+This is deliberately not built as a workaround: it needs the role, claim, invitation flow and the tests above together.

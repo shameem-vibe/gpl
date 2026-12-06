@@ -97,7 +97,22 @@ export type AuditAction =
   | "match.finalize"
   | "match.reopen"
   | "score.undo"
-  | "score.rebuild";
+  | "score.rebuild"
+  | "auction.create"
+  | "auction.update"
+  | "auction.status_change"
+  | "auction.team_add"
+  | "auction.team_update"
+  | "auction.team_remove"
+  | "auction.purse_adjust"
+  | "auction.pool_add"
+  | "auction.pool_update"
+  | "auction.pool_remove"
+  | "auction.lot_select"
+  | "auction.round_cancel"
+  | "auction.sold"
+  | "auction.unsold"
+  | "auction.reopen";
 
 export interface AuditLogEntry {
   id: string;
@@ -105,7 +120,7 @@ export interface AuditLogEntry {
   actorEmail: string | null;
   actorRole: Role | null;
   action: AuditAction;
-  targetType: "user" | "session" | "season" | "tournament" | "team" | "player" | "seasonTeam" | "seasonPlayer" | "image" | "registration" | "news" | "video" | "sponsor" | "stream" | "match";
+  targetType: "user" | "session" | "season" | "tournament" | "team" | "player" | "seasonTeam" | "seasonPlayer" | "image" | "registration" | "news" | "video" | "sponsor" | "stream" | "match" | "auction";
   targetId: string;
   summary: string;
   /** Small before/after map. Must never contain secrets, tokens, links or passwords. */

@@ -18,8 +18,21 @@ export const paths = {
   matchPrivate: (mid: string) => `matches/${mid}/private`,
   /** Idempotency keys of scoring requests. Server-only. */
   matchKeys: (mid: string) => `matches/${mid}/idempotency`,
-  auctions: (sid: string) => `seasons/${sid}/auctions`,
-  lots: (sid: string, aid: string) => `seasons/${sid}/auctions/${aid}/lots`,
+  /**
+   * Phase 6: auctions are top-level (like matches) with a `seasonId` field. The Phase 1 nested paths were never written.
+   * `auctions/{id}` is the ONE public document (config + the lot on the block). Everything else is server-only.
+   */
+  auctions: "auctions",
+  /** Immutable bid history. Document id = the client's idempotency key. Server-only. */
+  auctionBids: (aid: string) => `auctions/${aid}/bids`,
+  /** Append-only activity log, document id = zero-padded sequence. Server-only. */
+  auctionEvents: (aid: string) => `auctions/${aid}/events`,
+  /** `${auctionId}_${teamId}`: purse and squad counters. Server-only (public data is served through the API). */
+  auctionTeams: "auctionTeams",
+  /** `${auctionId}_${playerId}`: public-safe player snapshot + lot state. Server-only. */
+  auctionPlayers: "auctionPlayers",
+  /** Internal notes about a pool player. Server-only, never copied anywhere public. */
+  auctionNotes: "auctionNotes",
   tournaments: "tournaments",
   teams: "teams",
   players: "players",

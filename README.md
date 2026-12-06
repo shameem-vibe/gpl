@@ -29,6 +29,9 @@ Public form: `/register-player`. Tracking: `/track-application`. Admin: `/admin/
 ## Matches and live scoring (Phase 5)
 Admin: `/admin/matches` (create, Playing XI, toss, start, finalize), scorer console at `/admin/matches/[id]/scoring` (assigned scorer only). Public: `/matches`, `/matches/[id]`, `/live`, points table on each tournament page. Order of work: create the tournament (set its overs and scoring rules), create the match, assign a scorer, pick both Playing XIs, record the toss, publish, **Start match**; the scorer then opens the console. After both innings an administrator **finalizes** the result, which updates the points table. Required Firebase setup: deploy `firebase/firestore.rules` (no new indexes are needed). Details and limitations: `docs/DEVELOPMENT_ROADMAP.md`.
 
+## Player auction (Phase 6)
+Admin: `/admin/auctions`. Order of work: create the auction (rules are configuration), add the teams (purses), add approved players to the pool (categories, base prices, order), **Mark ready**, then open **Auction room** and **Start auction**. In the room: bring up a player, **Open bidding**, register each team's bid, then **Sold** (or **Mark unsold**; **Cancel round** voids a lot with bids). Complete the auction when done; use **Reports** for the CSV exports. Public: `/auction` (set "public" on the auction; purses are shown only if you enable it). Required Firebase setup: deploy `firebase/firestore.rules` **and** `firebase/firestore.indexes.json` (two new indexes). No Cloud Functions and no new environment variables. Roles: Admin sets up, Auction Manager runs the room, Super Admin both.
+
 ## Scripts
 `dev`, `build`, `lint`, `typecheck`, `test` (unit), `test:rules` (Firestore + Storage rules on the emulators), `emulators`, `admin:bootstrap`.
 

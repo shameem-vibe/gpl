@@ -191,3 +191,25 @@ None. Match queries use equality filters (`published`, `seasonId`, `tournamentId
 ### Migration notes
 - Existing tournaments have no `scoringRules`; readers fill the defaults (wide 1, no-ball 1, free hit on, no super over, no minimum), so nothing needs migrating. Saving a tournament writes the field.
 - Sponsors created before Phase 5 (none exist) would need `status: "published"` to stay visible.
+
+## Auction (Phase 6)
+All money is an integer number of taka. Dates are ISO strings (Bangladesh time input, stored as given by the validated schema) or server timestamps.
+
+| Path | Fields | Public read |
+|---|---|---|
+| `auctions/{id}` | name, seasonId, tournamentId, description, venue, scheduledAt, status, currency, `rules{initialPurse, minBidIncrement, quickIncrements[], minSquadSize, maxSquadSize, minBasePrice, categoryBasePrices{}, categoryLimits{}, allowedCategories[], allowUnsoldReentry}`, rulesText, eligibilityNote, publicVisible, showPublicPurses, `teams[]` (id, name, shortName, logoUrl, primaryColor snapshot), `stats{total, open, sold, unsold, inactive}`, `current` (lot on the block, see below), counters `eventSeq, lotSeq, soldSeq, bidSeq`, startedAt, completedAt, createdAt, updatedAt, schemaVersion | only if `publicVisible` and status in scheduled/ready/live/paused/completed |
+| `auctionTeams/{auctionId}_{teamId}` | auctionId, seasonId, teamId, name/shortName/logoUrl/primaryColor, initialPurse, adjustment, spent, remainingPurse, squadStart, playersBought, categoryCounts{} | no (server only) |
+| `auctionPlayers/{auctionId}_{playerId}` | auctionId, seasonId, playerId, name, imageUrl, village, role, battingStyle, bowlingStyle, category, basePrice, order, priority, status, round, reentries, soldToTeamId, soldPrice, soldSeq, bidCount | no (served through the sanitised public API) |
+| `auctionNotes/{auctionId}_{playerId}` | notes, updatedBy | no |
+| `auctions/{id}/bids/{requestKey}` | auctionPlayerId, playerId, teamId, amount, seq, round, status (accepted/outbid/won/void), bidderUid, bidderRole, createdAt. Immutable apart from status. | no |
+| `auctions/{id}/events/{seq}` | seq, type, auctionPlayerId, teamId, amount, note, actorUid, actorRole, at. Append-only. | no |
+
+`current` = { auctionPlayerId, round, phase ("ready"/"bidding"), player{playerId, name, imageUrl, village, role, category, battingStyle, bowlingStyle, basePrice}, bid, leadingTeamId, bidCount, lastBidId, recent[{teamId, amount}] (last 5) } or `null`.
+
+**Changes to existing data.** `seasonPlayers` gains optional `auctionId` (absent = null; no migration). `seasonPlayers.auctionStatus` (already present) is now maintained: `in_pool` on add, `sold`/`unsold` on result, back to `not_listed` on removal/withdrawal/cancellation. The never-used Phase 1 rules for `seasons/{sid}/auctions` and the `lots`/`auctions` path builders were replaced by the top-level model (nothing was ever written there). A sale writes `seasonPlayers.teamId`, `seasonTeams.squadSize` and a squad-history entry (`source: "auction"`), the same fields the Squads screen writes.
+
+**Why no `auctionResults` collection.** Results are derived from sold `auctionPlayers` (ordered by `soldSeq`) and `auctionTeams`; a second copy could drift from the money it describes. **Why bidder identity is not public.** Bids are server-only so uid and role never reach a browser.
+
+**Indexes added** (`firebase/firestore.indexes.json`): `auctions (publicVisible asc, scheduledAt desc)` for the public "current auction" query; `bids (auctionPlayerId asc, seq desc)` for per-player bid history. Other queries are equality-only on one or two fields (auto-indexed).
+
+**Audit actions added:** auction.create, update, status_change, team_add, team_update, team_remove, purse_adjust, pool_add, pool_update, pool_remove, lot_select, round_cancel, sold, unsold, reopen (target type `auction`).

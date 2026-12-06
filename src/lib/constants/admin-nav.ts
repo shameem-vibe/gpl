@@ -11,7 +11,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { slug: "teams", href: "/admin/teams", label: "Teams", icon: UsersRound, permission: "league:read", description: "Team profiles and squads.", phase: "Phase 3" },
   { slug: "players", href: "/admin/players", label: "Players", icon: Users, permission: "league:read", description: "Player profiles.", phase: "Phase 3" },
   { slug: "registrations", href: "/admin/registrations", label: "Registrations", icon: UserCheck, permission: "registrations:review", description: "Review player applications and approve them into a season.", phase: "Phase 4" },
-  { slug: "auction", href: "/admin/auction", label: "Auction", icon: Gavel, permission: "auction:manage", description: "Run the player auction.", phase: "Phase 6" },
+  { slug: "auctions", href: "/admin/auctions", label: "Auctions", icon: Gavel, permission: "auction:read", description: "Set up and run the player auction.", phase: "Phase 6" },
   { slug: "news", href: "/admin/news", label: "News", icon: Newspaper, permission: "content:manage", description: "Announcements for fans.", phase: "Phase 5" },
   { slug: "videos", href: "/admin/videos", label: "Videos", icon: Film, permission: "content:manage", description: "Highlights and replays.", phase: "Phase 5" },
   { slug: "streams", href: "/admin/streams", label: "Live Streaming", icon: Radio, permission: "streams:manage", description: "YouTube stream links.", phase: "Phase 5" },
