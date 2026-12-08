@@ -82,3 +82,54 @@ export async function readPlayerIdentity(reader: MatchReader, playerId: string):
   if (!p || !q) return null;
   return { fullName: str(p.fullName), dateOfBirth: str(q.dateOfBirth), phoneNumber: str(q.phoneNumber), village: str(p.village) };
 }
+
+/**
+ * `findMatches` for a whole batch (the player-list import): two queries per 30 distinct phone numbers / names instead of two per
+ * row. Same candidate rules and the same classification, so an imported row is judged exactly like an application.
+ * Results are in the same order as `apps`.
+ */
+export async function findMatchesBatch(apps: Identity[], reader: MatchReader = directReader): Promise<MatchResult[]> {
+  const phones = [...new Set(apps.map((a) => a.phoneNumber).filter(Boolean))];
+  const names = [...new Set(apps.map((a) => a.fullName.toLowerCase()).filter(Boolean))];
+  const byPhone = new Map<string, Set<string>>(), byName = new Map<string, Set<string>>();
+  const add = (m: Map<string, Set<string>>, k: string, id: string) => { const s = m.get(k) ?? new Set<string>(); s.add(id); m.set(k, s); };
+  try {
+    const jobs: Promise<void>[] = [];
+    for (let i = 0; i < phones.length; i += 30) {
+      jobs.push(reader.query(adminDb().collectionGroup("private").where("phoneNumber", "in", phones.slice(i, i + 30)).limit(300)).then((docs) => {
+        for (const d of docs) { const id = PRIVATE_PROFILE_PATH.exec(d.ref.path)?.[1]; const ph = d.data()?.phoneNumber; if (id && typeof ph === "string") add(byPhone, ph, id); }
+      }));
+    }
+    for (let i = 0; i < names.length; i += 30) {
+      jobs.push(reader.query(playersCol().where("nameLower", "in", names.slice(i, i + 30)).limit(300)).then((docs) => {
+        for (const d of docs) { const n = d.data()?.nameLower; if (typeof n === "string") add(byName, n, d.id); }
+      }));
+    }
+    await Promise.all(jobs);
+  } catch (e) {
+    // Never fall back to "no duplicates": importing without the check could create duplicate players.
+    if (isMissingIndexError(e)) {
+      console.error("[player-matching] missing Firestore index:", e instanceof Error ? e.message : e);
+      throw new HttpError(503, MISSING_INDEX_MESSAGE);
+    }
+    throw e;
+  }
+  const perApp = apps.map((a) => [...new Set([...(byPhone.get(a.phoneNumber) ?? []), ...(byName.get(a.fullName.toLowerCase()) ?? [])])].slice(0, 20));
+  const all = [...new Set(perApp.flat())];
+  const identity = new Map<string, { pub: DocumentData; priv: DocumentData }>();
+  if (all.length) {
+    const snaps = await reader.getAll(all.flatMap((id) => [playerRef(id), playerPrivateRef(id)]));
+    all.forEach((id, i) => { const pub = snaps[i * 2]?.data(), priv = snaps[i * 2 + 1]?.data(); if (pub && priv) identity.set(id, { pub, priv }); });
+  }
+  return apps.map((app, n) => {
+    const matches: PlayerMatch[] = [];
+    for (const id of perApp[n] ?? []) {
+      const e = identity.get(id);
+      if (!e) continue;
+      const hit = classifyMatch(app, { fullName: str(e.pub.fullName), dateOfBirth: str(e.priv.dateOfBirth), phoneNumber: str(e.priv.phoneNumber) });
+      if (hit) matches.push({ playerId: id, fullName: str(e.pub.fullName), village: str(e.pub.village), strength: hit.strength, reasons: hit.reasons });
+    }
+    matches.sort((a, b) => Number(b.strength === "strong") - Number(a.strength === "strong") || a.fullName.localeCompare(b.fullName));
+    return { matches, strong: matches.filter((m) => m.strength === "strong") };
+  });
+}

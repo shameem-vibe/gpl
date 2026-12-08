@@ -17,7 +17,9 @@ import { createPlayer, enrollPlayerInSeason } from "@/lib/services/players";
 import { applySquadChange } from "@/lib/services/squads";
 import { changeMatchStatus, createMatch, setLineup, setToss, startMatch, updateMatch } from "@/lib/services/matches";
 import { addCommentary, finalizeMatch, reopenMatch, submitScore, undoLastBall, verifyScorecard } from "@/lib/services/scoring";
-import { getPublicHomeMatches, getPublicMatch, getPublicMatches, getPublicStandings } from "@/lib/repositories/public-matches";
+import { getPublicHomeMatches, getPublicMatch, getPublicMatches, getPublicStandings, getPublicTournamentStats } from "@/lib/repositories/public-matches";
+import { setMatchAwards } from "@/lib/services/match-awards";
+import { getPlayerStatsForMatch, getMatch } from "@/lib/repositories/matches";
 import { computeStandings, type FinalizedResult } from "@/domain/scoring/standings";
 import type { ScoringEvent } from "@/domain/scoring/types";
 import type { AdminUser } from "@/lib/auth/session";
@@ -421,3 +423,91 @@ describe("public views built from real match data", () => {
     expect((await getPublicStandings(w.t))!.played).toBe(1);
   });
 });
+
+describe("player statistics and awards", () => {
+  async function finished() { const id = await playToCompletion(); await finalizeMatch(actor, id, { outcome: "computed", note: "" }); return id; }
+  const raw = (id: string) => h.db.read(`matches/${id}`) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  it("saves per-player figures with the result when a match is finalized", async () => {
+    const id = await finished();
+    const ps = raw(id).result.playerStats as { playerId: string; teamId: string; bat: { runs: number } | null; bowl: { wickets: number } | null; points: number }[];
+    expect(ps).toHaveLength(10);                                                     // both XIs, nobody missing
+    expect(ps.filter((p) => p.teamId === w.a).reduce((n, p) => n + (p.bat?.runs ?? 0), 0)).toBe(12);
+    expect(ps.filter((p) => p.teamId === w.b).reduce((n, p) => n + (p.bat?.runs ?? 0), 0)).toBe(8);
+    expect(ps.find((p) => p.playerId === w.pa[0])!.bat!.runs).toBeGreaterThan(0);
+    expect(ps.every((p) => typeof p.points === "number")).toBe(true);
+  });
+  it("saves no per-player figures for a no-result match", async () => {
+    const id = await liveMatch();
+    await finalizeMatch(actor, id, { outcome: "no_result", note: "rain" });
+    expect(raw(id).result.playerStats).toEqual([]);
+  });
+
+  it("lets an administrator choose Man of the Match and MVP only after the result is final", async () => {
+    const id = await playToCompletion();
+    await expect(setMatchAwards(actor, id, { manOfTheMatchId: w.pa[0]!, mvpId: null, note: "" })).rejects.toMatchObject({ status: 409 });
+    await finalizeMatch(actor, id, { outcome: "computed", note: "" });
+    const awards = await setMatchAwards(actor, id, { manOfTheMatchId: w.pa[0]!, mvpId: w.pb[0]!, note: "Held the innings together" });
+    expect(awards).toMatchObject({ manOfTheMatch: { playerId: w.pa[0], teamId: w.a, name: "A Player 1" }, mvp: { playerId: w.pb[0], teamId: w.b }, note: "Held the innings together" });
+    expect(raw(id).awards).toMatchObject({ manOfTheMatch: { playerId: w.pa[0] } });
+    expect(actions()).toContain("match.awards");
+    expect(h.db.all("auditLogs").find((l) => l.action === "match.awards")?.summary).toMatch(/Man of the Match A Player 1, MVP B Player 1/);
+  });
+  it("accepts a reserve, refuses anyone not in the lineups, and can change or clear the awards", async () => {
+    const id = await finished();
+    await expect(setMatchAwards(actor, id, { manOfTheMatchId: w.pb[5]!, mvpId: null, note: "" })).rejects.toMatchObject({ status: 400 });   // not in the lineup
+    await expect(setMatchAwards(actor, id, { manOfTheMatchId: "ghost", mvpId: null, note: "" })).rejects.toMatchObject({ status: 400 });
+    await setMatchAwards(actor, id, { manOfTheMatchId: w.pa[5]!, mvpId: w.pa[5]!, note: "" });                                          // reserve, same player for both
+    expect(raw(id).awards.manOfTheMatch.playerId).toBe(w.pa[5]);
+    await setMatchAwards(actor, id, { manOfTheMatchId: null, mvpId: null, note: "" });
+    expect(raw(id).awards).toMatchObject({ manOfTheMatch: null, mvp: null });
+    expect(raw(id).result.points).toBeDefined();                                                                                          // the result itself is untouched
+  });
+  it("gives no awards for a no-result match", async () => {
+    const id = await liveMatch();
+    await finalizeMatch(actor, id, { outcome: "no_result", note: "rain" });
+    await expect(setMatchAwards(actor, id, { manOfTheMatchId: w.pa[0]!, mvpId: null, note: "" })).rejects.toMatchObject({ status: 409 });
+  });
+  it("suggests awards from the saved figures, and rebuilds them from the scorecard for an older match", async () => {
+    const id = await finished();
+    const m = (await getMatch(id))!;
+    const saved = await getPlayerStatsForMatch(m);
+    expect(saved).toHaveLength(10);
+    const { playerStats: _drop, ...result } = raw(id).result;
+    h.db.seed(`matches/${id}`, { ...raw(id), result });                                    // as if finalized before statistics existed
+    const rebuilt = await getPlayerStatsForMatch((await getMatch(id))!);
+    expect(rebuilt).toEqual(saved);
+  });
+
+  it("builds tournament leaderboards from finalized matches only, with awards counted", async () => {
+    const id = await finished();
+    await setMatchAwards(actor, id, { manOfTheMatchId: w.pa[0]!, mvpId: w.pb[0]!, note: "" });
+    await playToCompletionOther();                                                          // a second, NOT finalized match must not count
+    const s = (await getPublicTournamentStats(w.t))!;
+    expect(s.matches).toBe(1);
+    expect(s.leaders.mostRuns[0]!.runs).toBeGreaterThan(0);
+    expect(s.leaders.mostRuns.reduce((n, r) => n + r.runs, 0)).toBe(20);                    // 12 + 8, nothing from the unfinished match
+    expect(s.leaders.mostManOfTheMatch[0]).toMatchObject({ playerId: w.pa[0], manOfTheMatch: 1 });
+    expect(s.leaders.mostMvp[0]).toMatchObject({ playerId: w.pb[0], mvp: 1 });
+    expect(s.teamNames[w.a]).toBe("Alpha");
+    expect(JSON.stringify(s)).not.toMatch(/0171|phone|address|dateOfBirth/i);
+  });
+  it("gives the same leaderboards for a match finalized before statistics existed", async () => {
+    const id = await finished();
+    const before = (await getPublicTournamentStats(w.t))!;
+    const { playerStats: _drop, ...result } = raw(id).result;
+    h.db.seed(`matches/${id}`, { ...raw(id), result });
+    const after = (await getPublicTournamentStats(w.t))!;
+    expect(after.stats).toEqual(before.stats);
+  });
+  it("counts nothing from a no-result or reopened match", async () => {
+    const id = await finished();
+    await reopenMatch(actor, id, { reason: "scoring mistake" });
+    expect((await getPublicTournamentStats(w.t))!.matches).toBe(0);
+  });
+  it("reports an unknown tournament as missing", async () => { expect(await getPublicTournamentStats("nope")).toBeNull(); });
+});
+async function playToCompletionOther() {
+  const { id } = await newMatch(w, { teamAId: w.a, teamBId: w.c, startsAt: "2026-12-07T09:00" });
+  return id;
+}

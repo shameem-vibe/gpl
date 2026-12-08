@@ -1,11 +1,12 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { buildFeed } from "@/domain/scoring/feed";
+import { aggregateTournamentStats, buildLeaderboards, type Leaderboards, type TournamentStats } from "@/domain/scoring/tournament-stats";
 import { computeStandings, type FinalizedResult, type StandingRow } from "@/domain/scoring/standings";
 import type { ScoreState } from "@/domain/scoring/types";
 import { LEAGUE_TAG, PUBLIC_REVALIDATE_SECONDS } from "@/lib/constants/cache";
 import { isAdminConfigured } from "@/lib/firebase/admin";
-import { getMatch, getScorecard, listLiveMatches, listManualCommentary, listMatches, listRecentBalls } from "@/lib/repositories/matches";
+import { getMatch, getPlayerStatsForMatch, getScorecard, listLiveMatches, listManualCommentary, listMatches, listRecentBalls } from "@/lib/repositories/matches";
 import { toPublicTeam } from "@/lib/repositories/public-league";
 import { getTeamsByIds } from "@/lib/repositories/teams";
 import { getTournament } from "@/lib/repositories/tournaments";
@@ -82,3 +83,27 @@ export async function readLiveSnapshot(matchId: string): Promise<LiveSnapshot> {
   const [state, balls, manual] = await Promise.all([getScorecard(matchId), listRecentBalls(matchId, 80), listManualCommentary(matchId, 20)]);
   return { state, feed: buildFeed([...balls, ...manual]) };
 }
+
+export interface PublicTournamentStats {
+  tournamentId: string; tournamentName: string; matches: number;
+  stats: TournamentStats; leaders: Leaderboards; teamNames: Record<string, string>;
+}
+
+/**
+ * Leaderboards for one tournament, built only from FINALIZED results of published matches (league and playoff). Each match
+ * contributes the per-player figures saved when it was finalized; Man of the Match and MVP come from the match awards.
+ * No-result and abandoned matches contribute nothing. Cached like the points table.
+ */
+export const getPublicTournamentStats = cached("tournament-stats", async (tournamentId: string): Promise<PublicTournamentStats | null> => {
+  if (!isAdminConfigured()) return null;
+  const t = await getTournament(tournamentId);
+  if (!t) return null;
+  const finished = (await listMatches({ tournamentId, publishedOnly: true })).filter((m) => m.finalized && m.result && m.status !== "cancelled" && m.result.type !== "no_result" && m.result.type !== "abandoned");
+  const inputs = await Promise.all(finished.map(async (m) => ({
+    matchId: m.id, playerStats: await getPlayerStatsForMatch(m), manOfTheMatchId: m.awards?.manOfTheMatch?.playerId ?? null, mvpId: m.awards?.mvp?.playerId ?? null,
+  })));
+  const stats = aggregateTournamentStats(inputs);
+  const teamNames: Record<string, string> = {};
+  for (const m of finished) Object.assign(teamNames, m.teamNames);
+  return { tournamentId, tournamentName: t.name, matches: inputs.length, stats, leaders: buildLeaderboards(stats, 10), teamNames };
+});

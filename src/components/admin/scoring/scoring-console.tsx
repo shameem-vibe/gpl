@@ -1,4 +1,5 @@
 "use client";
+import { adoptServerState } from "@/domain/scoring/sync";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RotateCcw, Undo2, WifiOff } from "lucide-react";
@@ -44,8 +45,10 @@ export function ScoringConsole({ match, initial }: { match: Match; initial: Scor
   const [undoReason, setUndoReason] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // When the server sends fresh state (after a refresh) and nothing is waiting, show it.
-  useEffect(() => { if (!pending) setState(initial); }, [initial, pending]);
+  // When the server sends fresh state (after a refresh) and nothing is waiting, show it. NEVER go backwards: `initial` is the state at
+  // page load, so adopting it the moment a save finishes would snap the screen back to the old score until the page was reloaded by hand.
+  // Event numbers only ever increase (an undo is also an event), so an older `initial` is simply ignored.
+  useEffect(() => { if (!pending) setState((s) => adoptServerState(s, initial)); }, [initial, pending]);
 
   const inn: InningsState | null = state.innings[state.innings.length - 1] ?? null;
   const locked = busy || pending !== null;
@@ -55,6 +58,9 @@ export function ScoringConsole({ match, initial }: { match: Match; initial: Scor
     try {
       await apiRequest("POST", `/api/admin/matches/${match.id}/score`, { idempotencyKey: p.key, expectedSeq: p.expectedSeq, event: p.event });
       setPending(null); setOffline(false);
+      // The ball is saved. Re-read the server's copy in the background (scorecard, commentary, next-step panels) so what is on screen is
+      // always what was stored, with no manual reload. The local state keeps showing the new score in the meantime.
+      router.refresh();
     } catch (e) {
       if (e instanceof ApiError) {
         // The server refused: the ball was NOT recorded. Go back to the last confirmed state and reload the truth.

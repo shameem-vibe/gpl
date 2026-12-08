@@ -6,6 +6,7 @@ import { contextOf as buildContext, playerNames } from "@/domain/scoring/context
 import { applyEvent, describeOutcome, replay, ScoringError, type ScoreState, type StoredEvent } from "@/domain/scoring";
 import { computeResult, matchStats, type MatchResultCalc } from "@/domain/scoring/result";
 import { pointsFor } from "@/domain/scoring/standings";
+import { buildPlayerMatchStats, rosterOf, xiOf } from "@/domain/scoring/performance";
 import { liveSummary, statusForPhase } from "@/domain/scoring/summary";
 import { HttpError } from "@/lib/auth/guard";
 import type { AdminUser } from "@/lib/auth/session";
@@ -153,10 +154,12 @@ export async function finalizeMatch(actor: AdminUser, matchId: string, input: Fi
     }
     const points = pointsFor(res.type, res.winnerTeamId, m.teamAId, m.teamBId, { win: t.pointsForWin, tie: t.pointsForTie, noResult: t.pointsForNoResult, loss: t.pointsForLoss });
     const stats = res.type === "no_result" ? null : clean(matchStats(state, ctx));
+    // Per-player figures, saved with the result so tournament statistics only need the match documents. Nothing for "no result".
+    const playerStats = res.type === "no_result" ? [] : clean(buildPlayerMatchStats(state, rosterOf(m), xiOf(m)));
     const live = { ...liveSummary(state, ctx, m.teamNames), provisionalResult: res.text };
     tx.update(matchRef(matchId), {
       status: "completed", finalized: true, live: clean(live), updatedAt: serverTimestamp(), updatedBy: actor.uid,
-      result: { ...res, points, stats, finalizedAt: new Date().toISOString(), note: input.note },
+      result: { ...res, points, stats, playerStats, finalizedAt: new Date().toISOString(), note: input.note },
     });
     auditIn(tx, { actor: actorOf(actor), action: "match.finalize", targetType: "match", targetId: matchId, summary: `Finalized match ${m.matchNumber}: ${res.text}`, changes: { status: { from: m.status, to: "completed" }, result: { from: null, to: res.text } } });
     return res;

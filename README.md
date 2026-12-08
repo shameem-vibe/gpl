@@ -32,6 +32,12 @@ Admin: `/admin/matches` (create, Playing XI, toss, start, finalize), scorer cons
 ## Player auction (Phase 6)
 Admin: `/admin/auctions`. Order of work: create the auction (rules are configuration), add the teams (purses), add players to the pool from the full player list (categories, base prices, order; players with no season record are enrolled automatically), **Mark ready**, then open **Auction room** and **Start auction**. In the room: bring up a player, **Open bidding**, register each team's bid, then **Sold** (or **Mark unsold**; **Cancel round** voids a lot with bids). Complete the auction when done; use **Reports** for the CSV exports. Public: `/auction` (set "public" on the auction; purses are shown only if you enable it). Required Firebase setup: deploy `firebase/firestore.rules` **and** `firebase/firestore.indexes.json` (two new indexes). No Cloud Functions and no new environment variables. Roles: Admin sets up, Auction Manager runs the room, Super Admin both.
 
+## Scoring, awards, statistics and player import
+- **Scoring console:** the screen refreshes itself after every saved ball; no manual reload.
+- **Man of the Match / MVP:** after a match is finalized, open it in Admin -> Matches and use "Man of the Match and MVP". Suggestions come from the scorecard; you decide.
+- **Statistics:** public page per tournament at `/tournaments/<id>/stats` (most runs, most wickets, and more), counting finalized matches only.
+- **Import players:** Admin -> Players -> "Import players". Upload a `.csv` or `.xlsx` (download the template there), review the check, then confirm. People already in the list are skipped.
+
 ## Scripts
 `dev`, `build`, `lint`, `typecheck`, `test` (unit), `test:rules` (Firestore + Storage rules on the emulators), `emulators`, `admin:bootstrap`.
 

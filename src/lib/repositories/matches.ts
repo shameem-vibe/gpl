@@ -1,11 +1,12 @@
 import "server-only";
 import type { DocumentData, DocumentSnapshot } from "firebase-admin/firestore";
+import { buildPlayerMatchStats, rosterOf, xiOf, type PlayerMatchStat } from "@/domain/scoring/performance";
 import type { ScoreState } from "@/domain/scoring/types";
 import { adminDb } from "@/lib/firebase/admin";
 import { paths } from "@/lib/firebase/paths";
 import { getAllChunked, iso, oneOf, str, strOrNull } from "@/lib/repositories/shared";
 import {
-  MATCH_STATUSES, STAGE_TYPES, type CommentaryItem, type Lineup, type LiveScore, type Match, type MatchPrivate, type MatchResult, type Toss,
+  MATCH_STATUSES, STAGE_TYPES, type CommentaryItem, type Lineup, type LiveScore, type Match, type MatchAwards, type MatchPrivate, type MatchResult, type Toss,
 } from "@/types/match";
 
 export const matchesCol = () => adminDb().collection(paths.matches);
@@ -48,8 +49,16 @@ export function toMatch(d: DocumentSnapshot<DocumentData>): Match | null {
     lineups, toss: (x.toss ? { winnerTeamId: str(x.toss.winnerTeamId), decision: x.toss.decision === "bowl" ? "bowl" : "bat", note: str(x.toss.note) } : null) as Toss | null,
     battingFirstTeamId: strOrNull(x.battingFirstTeamId), live: (x.live ?? null) as LiveScore | null,
     result: x.result ? ({ ...x.result, finalizedAt: iso(x.result.finalizedAt) ?? (typeof x.result.finalizedAt === "string" ? x.result.finalizedAt : null) } as MatchResult) : null,
+    awards: awardsOf(x.awards),
     finalized: x.finalized === true, createdAt: iso(x.createdAt), updatedAt: iso(x.updatedAt),
   };
+}
+
+function awardsOf(v: unknown): MatchAwards | null {
+  if (!v || typeof v !== "object") return null;
+  const a = v as Record<string, unknown>;
+  const one = (p: unknown) => { const o = p as Record<string, unknown> | null; return o && typeof o.playerId === "string" ? { playerId: o.playerId, name: str(o.name), teamId: str(o.teamId) } : null; };
+  return { manOfTheMatch: one(a.manOfTheMatch), mvp: one(a.mvp), note: str(a.note), updatedAt: iso(a.updatedAt) ?? (typeof a.updatedAt === "string" ? a.updatedAt : null) };
 }
 
 export function toMatchPrivate(d: DocumentSnapshot<DocumentData>): MatchPrivate {
@@ -115,4 +124,15 @@ export async function listManualCommentary(matchId: string, limit: number): Prom
     const x = d.data();
     return { id: d.id, kind: "manual" as const, seq: num(x.afterSeq, 0) + 0.5, innings: num(x.innings, 0), overLabel: str(x.overLabel), text: str(x.text), label: null, voids: null, createdAt: iso(x.createdAt) };
   });
+}
+
+/**
+ * Per-player figures for a finished match: the ones saved at finalization, or, for a match finalized before statistics existed,
+ * rebuilt from its scorecard (read-only: nothing is written here).
+ */
+export async function getPlayerStatsForMatch(m: Match): Promise<PlayerMatchStat[]> {
+  if (m.result?.playerStats && m.result.playerStats.length) return m.result.playerStats;
+  if (!m.finalized || !m.result || m.result.type === "no_result" || m.result.type === "abandoned") return [];
+  const state = await getScorecard(m.id);
+  return state ? buildPlayerMatchStats(state, rosterOf(m), xiOf(m)) : [];
 }

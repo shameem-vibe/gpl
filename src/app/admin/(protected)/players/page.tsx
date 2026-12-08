@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { FilterBar, LoadError, load, PageTitle, PlayerStatusBadge } from "@/components/admin/league/page-kit";
 import { PlayerFormDialog } from "@/components/admin/league/player-controls";
+import { PlayerImportDialog } from "@/components/admin/league/player-import";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -28,7 +29,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
   return (
     <div className="mx-auto max-w-6xl">
       <PageTitle title="Players" description="Permanent player profiles. Teams and jersey numbers are recorded per season, so editing a profile never rewrites history."
-        actions={can(user.role, "players:manage") && !user.preview ? <PlayerFormDialog /> : null} />
+        actions={can(user.role, "players:manage") && !user.preview ? <><PlayerImportDialog /><PlayerFormDialog /></> : null} />
       <FilterBar>
         <Input name="q" defaultValue={f.q ?? ""} placeholder="Name starts with…" aria-label="Search players by name" className="w-56" />
         <Select name="role" defaultValue={f.role ?? ""} aria-label="Filter by role" className="w-44"><option value="">All roles</option>{PLAYING_ROLES.map((r) => <option key={r} value={r}>{PLAYING_ROLE_LABELS[r]}</option>)}</Select>

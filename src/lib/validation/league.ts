@@ -193,3 +193,17 @@ export type UpdateTeamInput = z.infer<typeof updateTeamSchema>;
 export type CreatePlayerInput = z.infer<typeof createPlayerSchema>;
 export type UpdatePlayerInput = z.infer<typeof updatePlayerSchema>;
 export type SquadChangeInput = z.infer<typeof squadChangeSchema>;
+
+/** Player-list import: raw text values keyed by field name, plus the row number for error messages. Validated again, in full, by the service. */
+const importValue = z.string().max(2000);
+export const importPlayersSchema = z.object({
+  dryRun: z.boolean(),
+  rows: z.array(z.object({
+    line: z.number().int().min(1).max(100_000),
+    values: z.object({
+      fullName: importValue, dateOfBirth: importValue, phoneNumber: importValue, email: importValue, address: importValue, village: importValue,
+      battingStyle: importValue, bowlingStyle: importValue, playingRole: importValue, jerseyNumber: importValue, biography: importValue,
+      previousExperience: importValue, profileImageUrl: importValue,
+    }).partial().strict(),
+  }).strict()).min(1, "There are no rows to import.").max(25, "Send at most 25 rows at a time."),
+}).strict();

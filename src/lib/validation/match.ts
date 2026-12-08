@@ -125,6 +125,11 @@ export const matchListQuerySchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
+/** Man of the Match and MVP. Either may be left empty (null), and the same player may win both. */
+export const awardsSchema = z.object({
+  manOfTheMatchId: idSchema.nullable(), mvpId: idSchema.nullable(), note: z.string().trim().max(300, "Note must be at most 300 characters.").default(""),
+}).strict();
+export type AwardsInput = z.infer<typeof awardsSchema>;
 export type FinalizeInput = z.infer<typeof finalizeSchema>;
 export type ReopenInput = z.infer<typeof reopenSchema>;
 export type UndoInput = z.infer<typeof undoSchema>;

@@ -45,6 +45,7 @@ export default async function TournamentPage({ params }: Props) {
         <Badge variant={t.status === "ongoing" ? "live" : "gold"}>{TOURNAMENT_STATUS_LABELS[t.status]}</Badge>
         {season ? <Link href={`/seasons/${season.id}`} className="text-gold hover:underline">{season.name}</Link> : null}
       </div>
+      <div className="container pt-4"><Link href={`/tournaments/${t.id}/stats`} className="inline-flex items-center gap-2 rounded-md border border-gold/40 px-4 py-2 font-medium text-gold hover:bg-gold/10">Statistics: most runs, most wickets and more</Link></div>
       {standings && teams.length ? <Section title="Points table"><PointsTable rows={standings.rows} played={standings.played} /></Section> : null}
       {matches.length ? <Section title="Fixtures and results" href={`/matches?tournament=${t.id}`} linkLabel="All matches" className="pt-0"><div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{matches.slice(0, 6).map((x) => <MatchCard key={x.match.id} item={x} />)}</div></Section> : null}
       <Section title="Format and rules" className={standings && teams.length ? "pt-0" : undefined}>

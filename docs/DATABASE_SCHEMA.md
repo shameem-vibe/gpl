@@ -213,3 +213,7 @@ All money is an integer number of taka. Dates are ISO strings (Bangladesh time i
 **Indexes** (`firebase/firestore.indexes.json`; since the follow-up fix the application no longer depends on these two, they are harmless if already deployed): `auctions (publicVisible asc, scheduledAt desc)` for the public "current auction" query; `bids (auctionPlayerId asc, seq desc)` for per-player bid history. Other queries are equality-only on one or two fields (auto-indexed).
 
 **Audit actions added:** auction.create, update, status_change, team_add, team_update, team_remove, purse_adjust, pool_add, pool_update, pool_remove, lot_select, round_cancel, sold, unsold, reopen, sale_undo (target type `auction`).
+
+## Awards and player statistics (after Phase 6)
+`matches/{id}.awards` = { manOfTheMatch: {playerId, name, teamId} | null, mvp: {...} | null, note, updatedAt } (absent until chosen; public with the match).
+`matches/{id}.result.playerStats[]` = { playerId, name, teamId, bat: {runs, balls, fours, sixes, out} | null, bowl: {legalBalls, runs, wickets, maidens} | null, catches, stumpings, runOuts, points }, written when the match is finalized (empty for no-result). Absent on matches finalized earlier: readers rebuild it from the scorecard. No new collections and no new indexes. Audit actions added: `match.awards`, `player.import`.

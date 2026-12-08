@@ -39,6 +39,13 @@ export default async function MatchPage({ params }: Props) {
           <p className="mt-3 text-chalk-dim">{formatDate(m.startsAt)}, {formatTime(m.startsAt)} · {m.venue}{m.ground ? ` (${m.ground})` : ""} · {m.formatLabel}</p>
           {m.toss ? <p className="mt-1 text-chalk-dim">{m.teamNames[m.toss.winnerTeamId]} won the toss and chose to {m.toss.decision === "bat" ? "bat" : "bowl"}{m.toss.note ? `. ${m.toss.note}` : ""}</p> : null}
           {m.officials.umpire1 || m.officials.umpire2 ? <p className="mt-1 text-sm text-chalk-mute">Umpires: {[m.officials.umpire1, m.officials.umpire2].filter(Boolean).join(" and ")}{m.officials.referee ? ` · Referee: ${m.officials.referee}` : ""}</p> : null}
+          {m.finalized && m.awards && (m.awards.manOfTheMatch || m.awards.mvp) ? (
+            <div className="mt-4 flex flex-wrap gap-3" aria-label="Match awards">
+              {m.awards.manOfTheMatch ? <p className="rounded-lg border border-gold/40 bg-pitch-950 px-4 py-2"><span className="block text-xs uppercase tracking-wide text-gold">Man of the Match</span><Link href={`/players/${m.awards.manOfTheMatch.playerId}`} className="text-xl font-semibold hover:text-gold">{m.awards.manOfTheMatch.name}</Link><span className="ml-2 text-sm text-chalk-mute">{m.teamNames[m.awards.manOfTheMatch.teamId]}</span></p> : null}
+              {m.awards.mvp ? <p className="rounded-lg border border-gold/40 bg-pitch-950 px-4 py-2"><span className="block text-xs uppercase tracking-wide text-gold">Most Valuable Player</span><Link href={`/players/${m.awards.mvp.playerId}`} className="text-xl font-semibold hover:text-gold">{m.awards.mvp.name}</Link><span className="ml-2 text-sm text-chalk-mute">{m.teamNames[m.awards.mvp.teamId]}</span></p> : null}
+              {m.awards.note ? <p className="basis-full text-sm text-chalk-dim">{m.awards.note}</p> : null}
+            </div>
+          ) : null}
           {m.status === "postponed" || m.status === "cancelled" || m.status === "abandoned" ? <p className="mt-3 rounded bg-gold/10 p-3 text-gold">{MATCH_STATUS_LABELS[m.status]}{m.statusReason ? `: ${m.statusReason}` : ""}</p> : null}
         </div>
       </div>

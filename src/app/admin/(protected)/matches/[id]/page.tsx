@@ -4,6 +4,7 @@ import { CheckCircle2, CircleDashed, ExternalLink, Radio } from "lucide-react";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { BackLink, DefList, LoadError, load, PageTitle } from "@/components/admin/league/page-kit";
 import { FinalizeButtons, LineupEditor, MatchEditDialog, ReasonButton, StartMatchButton, TossForm } from "@/components/admin/matches/match-controls";
+import { AwardsCard } from "@/components/admin/matches/awards-card";
 import { MatchStatusBadge, teamName, versus } from "@/components/admin/matches/match-bits";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +14,8 @@ import { checkReadiness, isBeforeStart, isInPlay } from "@/domain/match-rules";
 import { can } from "@/domain/permissions";
 import { requirePagePermission } from "@/lib/auth/guard";
 import { getTeamSquadOptions, listScorerOptions } from "@/lib/repositories/match-admin";
-import { getMatch, getMatchPrivate } from "@/lib/repositories/matches";
+import { suggestAwards } from "@/domain/scoring/performance";
+import { getMatch, getMatchPrivate, getPlayerStatsForMatch } from "@/lib/repositories/matches";
 import { getTeamsByIds } from "@/lib/repositories/teams";
 import { getTournament } from "@/lib/repositories/tournaments";
 import { formatDate, formatTime } from "@/lib/utils/format";
@@ -35,11 +37,12 @@ export default async function MatchAdminPage({ params }: { params: Promise<{ id:
     const teams = tournament ? await getTeamsByIds(tournament.participatingTeamIds) : [];
     const squads = isBeforeStart(match.status) && can(user.role, "matches:manage")
       ? await Promise.all([match.teamAId, match.teamBId].map((t) => getTeamSquadOptions(match.seasonId, t))) : [[], []];
-    return { match, priv, tournament, teams, scorers, squads };
+    const playerStats = match.finalized && match.result && match.result.type !== "no_result" && match.result.type !== "abandoned" ? await getPlayerStatsForMatch(match) : [];
+    return { match, priv, tournament, teams, scorers, squads, playerStats };
   });
   if (data === null) return <div className="mx-auto max-w-6xl"><LoadError /></div>;
   if (data === "missing") notFound();
-  const { match: m, priv, tournament, teams, scorers, squads } = data;
+  const { match: m, priv, tournament, teams, scorers, squads, playerStats } = data;
   const canManage = can(user.role, "matches:manage");
   const assigned = priv.scorerUid === user.uid || user.role === "superAdmin";
   // A scorer who is not assigned to this match has no business here beyond reading what the public sees.
@@ -111,6 +114,16 @@ export default async function MatchAdminPage({ params }: { params: Promise<{ id:
             {can(user.role, "scoring:correct") ? <ReasonButton label="Reopen for correction" title="Reopen this match" description="The result is removed and the match returns to scoring. Points and the table update when it is finalized again." url={`/api/admin/matches/${m.id}/reopen`} confirm="Reopen" minLength={5} danger /> : null}
           </CardContent>
         </Card>
+      ) : null}
+      {m.finalized && m.status === "completed" && m.result && m.result.type !== "no_result" && m.result.type !== "abandoned" ? (
+        <AwardsCard matchId={m.id} canEdit={canManage}
+          groups={[m.teamAId, m.teamBId].map((t) => ({ teamId: t, teamName: teamName(m, t), players: [...(m.lineups[t]?.xi ?? []), ...(m.lineups[t]?.reserves ?? [])].map((p) => ({ id: p.id, name: p.name })) }))}
+          current={{ manOfTheMatchId: m.awards?.manOfTheMatch?.playerId ?? null, mvpId: m.awards?.mvp?.playerId ?? null, note: m.awards?.note ?? "" }}
+          suggestion={suggestAwards(playerStats, m.result.winnerTeamId)}
+          performers={playerStats.filter((p) => p.points !== 0).slice(0, 5).map((p) => ({
+            playerId: p.playerId, name: p.name, teamName: teamName(m, p.teamId), points: p.points,
+            summary: [p.bat ? `${p.bat.runs}${p.bat.out ? "" : "*"} (${p.bat.balls})` : "", p.bowl && p.bowl.legalBalls ? `${p.bowl.wickets}/${p.bowl.runs}` : "", p.catches ? `${p.catches} ct` : "", p.stumpings ? `${p.stumpings} st` : "", p.runOuts ? `${p.runOuts} ro` : ""].filter(Boolean).join(", "),
+          }))} />
       ) : null}
       {m.status === "abandoned" || m.status === "cancelled" || m.status === "postponed" ? <Alert className="mt-6" variant="info">This match is {m.status}{m.statusReason ? `: ${m.statusReason}` : ""}.</Alert> : null}
 

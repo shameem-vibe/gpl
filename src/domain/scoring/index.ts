@@ -10,3 +10,5 @@ export * from "@/domain/scoring/labels";
 export * from "@/domain/scoring/feed";
 export * from "@/domain/scoring/format";
 export * from "@/domain/scoring/public-view";
+export * from "@/domain/scoring/performance";
+export * from "@/domain/scoring/tournament-stats";

@@ -96,6 +96,8 @@ export type AuditAction =
   | "match.start"
   | "match.finalize"
   | "match.reopen"
+  | "match.awards"
+  | "player.import"
   | "score.undo"
   | "score.rebuild"
   | "auction.create"

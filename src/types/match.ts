@@ -1,5 +1,6 @@
 import type { FinalizedResult } from "@/domain/scoring/standings";
 import type { ResultType } from "@/domain/scoring/result";
+import type { PlayerMatchStat } from "@/domain/scoring/performance";
 import type { ScoringRules } from "@/domain/scoring/types";
 
 /** Match entities (Phase 5). Mirrors docs/DATABASE_SCHEMA.md ("Matches and scoring"). */
@@ -44,9 +45,16 @@ export interface MatchResult {
   text: string;
   points: FinalizedResult["points"];
   stats: FinalizedResult["stats"];
+  /** Per-player figures of this match, saved when it is finalized. Absent on matches finalized before statistics existed. */
+  playerStats?: PlayerMatchStat[] | null;
   finalizedAt: string | null;
   note: string;
 }
+
+/** A player chosen for an award. The name and team are copied so public pages need no extra reads. */
+export interface AwardedPlayer { playerId: string; name: string; teamId: string }
+/** Man of the Match and Most Valuable Player, chosen by an administrator after the match is finalized. */
+export interface MatchAwards { manOfTheMatch: AwardedPlayer | null; mvp: AwardedPlayer | null; note: string; updatedAt: string | null }
 
 export interface Match {
   id: string;
@@ -76,6 +84,7 @@ export interface Match {
   battingFirstTeamId: string | null;
   live: LiveScore | null;
   result: MatchResult | null;
+  awards: MatchAwards | null;
   finalized: boolean;
   createdAt: string | null;
   updatedAt: string | null;

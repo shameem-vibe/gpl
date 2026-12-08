@@ -69,6 +69,11 @@ The Phase 2 brief asks that the public can "submit permitted registration reques
 - **Team-private data**: no team-representative role exists, so there is no cross-team access path to test. Team purses are not exposed to other teams or the public unless the organisers enable public purses.
 - Tests: `tests/unit/auction-api-authorization.test.ts` (all routes x all roles, anonymous, cross-origin, malformed ids, strict bodies), `tests/unit/auction-services.test.ts` (bidding, sales, concurrency, rollback, privacy of the public shape), `tests/rules/auction.rules.test.ts` (emulator; not run).
 
+## Implemented after Phase 6
+- **Awards**: `POST /api/admin/matches/{id}/awards` needs `matches:manage`, same-origin, strict body; the chosen players must be in the match lineups, the match must be finalized with a real result. Audited with before/after names.
+- **Player import**: `POST /api/admin/players/import` needs `players:manage`, same-origin, strict schema (25 rows, 2,000 characters per value, known fields only). The browser's preview is never trusted: the server re-validates every row with the same schema as the Add player form. Photo links must pass the same safe-https check as everywhere else. Files are parsed in the browser and never uploaded or stored; `.xlsx` unpacking is limited to four named parts of at most 20 MB each, files to 5 MB and 1,000 rows. Formulas in a spreadsheet are never evaluated. Duplicate detection reuses the registration matcher and fails closed (503) if its Firestore index is missing, rather than importing without the check. One audit entry per imported batch plus the usual `player.create` per player. Tests: `tests/unit/player-import.test.ts`, `src/lib/import/import.test.ts`.
+- **Statistics page** is public and read-only; it exposes names, teams and match figures only (no phone, address or date of birth).
+
 ## Planned (by phase)
 - P2 follow-ups: shared rate-limit store; MFA for Super Admins (Firebase Auth multi-factor requires Identity Platform, check pricing).
 - P3 remaining (registration/news/sponsors): public registration endpoint with Zod, honeypot + Turnstile, per-IP limits, HTML sanitisation for news. (League data and image uploads shipped in Phase 3; uploads use Firebase Storage, not Cloudinary.)
