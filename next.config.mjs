@@ -27,11 +27,11 @@ const nextConfig = {
   poweredByHeader: false,
   images: { remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }] },
   async redirects() {
-    return [{ source: "/register", destination: "/register-player", permanent: true }];
-  },
-  async redirects() {
-    // The Phase 1 menu pointed at /admin/auction; the module lives at /admin/auctions.
-    return [{ source: "/admin/auction", destination: "/admin/auctions", permanent: true }];
+    return [
+      { source: "/register", destination: "/register-player", permanent: true },
+      // The Phase 1 menu pointed at /admin/auction; the module lives at /admin/auctions.
+      { source: "/admin/auction", destination: "/admin/auctions", permanent: true },
+    ];
   },
   async headers() {
     return [{
