@@ -104,6 +104,7 @@ export function toSeasonPlayer(d: DocumentSnapshot<DocumentData>): SeasonPlayer 
     participationStatus: oneOf(PARTICIPATION_STATUSES, x.participationStatus, "active"),
     auctionStatus: oneOf(AUCTION_STATUSES, x.auctionStatus, "not_listed"),
     auctionId: strOrNull(x.auctionId),
+    categoryId: strOrNull(x.categoryId),
     createdAt: iso(x.createdAt),
     updatedAt: iso(x.updatedAt),
   };

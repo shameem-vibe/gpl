@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { Badge, LiveBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { AUCTION_RUN_LABELS, CATEGORY_LABELS } from "@/lib/constants/auction";
+import { teamTheme } from "@/lib/utils/team-theme";
 import { cn } from "@/lib/utils/cn";
 import { formatBdt, formatDate, formatTime } from "@/lib/utils/format";
 import type { PublicAuction, PublicAuctionPlayer } from "@/types/auction";
@@ -49,13 +50,13 @@ export function AuctionView({ initial }: { initial: PublicAuction }) {
                 fallback={<span aria-hidden className="flex h-full items-center justify-center font-display text-8xl text-gold">{initials(cur.player.name)}</span>} />
             </div>
             <div>
-              <div className="flex flex-wrap items-center gap-2">{cur.phase === "bidding" ? <LiveBadge /> : <Badge variant="gold">Up next</Badge>}<Badge>{CATEGORY_LABELS[cur.player.category]}</Badge></div>
+              <div className="flex flex-wrap items-center gap-2">{cur.phase === "bidding" ? <LiveBadge /> : <Badge variant="gold">Up next</Badge>}<Badge>{CATEGORY_LABELS[cur.player.category]}</Badge>{cur.player.priceCategoryName ? <Badge variant="gold">Category {cur.player.priceCategoryName}</Badge> : null}</div>
               <h2 className="mt-3 text-5xl leading-none md:text-7xl">{cur.player.name}</h2>
               <p className="mt-2 text-lg text-chalk-dim">{cur.player.village ? `${cur.player.village} · ` : ""}{cur.player.role.replace("_", "-")}{cur.player.battingStyle ? ` · ${cur.player.battingStyle}` : ""}{cur.player.bowlingStyle ? ` · ${cur.player.bowlingStyle}` : ""}</p>
               <div className="mt-6 grid gap-4 sm:grid-cols-[1.4fr_1fr]">
                 <div className="rounded-lg border border-gold/30 bg-pitch-900 p-5"><p className="text-sm text-chalk-mute">{cur.bid === null ? "Base price" : "Current bid"}</p><p className="font-display text-7xl tabular-nums text-gold md:text-8xl">{formatBdt(cur.bid ?? cur.player.basePrice)}</p></div>
                 <div className="rounded-lg border border-chalk/10 p-5"><p className="text-sm text-chalk-mute">{leader ? "Highest bidder" : "No bids yet"}</p>
-                  {leader ? <p className="mt-1 flex items-center gap-2 text-3xl"><span aria-hidden className="h-6 w-2 rounded-sm" style={{ background: leader.primaryColor }} />{leader.name}</p> : <p className="mt-1 text-xl text-chalk-dim">Base {formatBdt(cur.player.basePrice)}</p>}
+                  {leader ? <p className="mt-1 flex items-center gap-2 text-3xl"><span className="rounded px-3 py-0.5" style={teamTheme(leader.primaryColor).surface}>{leader.name}</span></p> : <p className="mt-1 text-xl text-chalk-dim">Base {formatBdt(cur.player.basePrice)}</p>}
                   <p className="mt-2 text-sm text-chalk-mute">{cur.bidCount} bid{cur.bidCount === 1 ? "" : "s"}</p></div>
               </div>
               {cur.recent.length ? <ol className="mt-4 flex flex-wrap gap-2 text-sm" aria-label="Recent bids">{cur.recent.map((b, i) => <li key={i} className="rounded border border-chalk/10 px-2.5 py-1 tabular-nums text-chalk-dim">{teams.get(b.teamId)?.shortName ?? "?"} {formatBdt(b.amount)}</li>)}</ol> : null}
@@ -72,12 +73,11 @@ export function AuctionView({ initial }: { initial: PublicAuction }) {
         <h2 id="teams-h" className="text-4xl">Teams</h2>
         <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {a.teams.map((t) => { const got = boughtBy(t.teamId); return (
-            <li key={t.teamId} className={cn("overflow-hidden rounded-lg border bg-pitch-800/50", cur?.leadingTeamId === t.teamId ? "border-gold" : "border-chalk/10")}>
-              <div className="h-1.5" style={{ background: t.primaryColor }} aria-hidden />
+            <li key={t.teamId} style={teamTheme(t.primaryColor).surface} className={cn("overflow-hidden rounded-lg border-2", cur?.leadingTeamId === t.teamId ? "ring-4 ring-gold ring-offset-2 ring-offset-pitch-900" : "")}>
               <div className="p-4">
-                <div className="flex items-start justify-between gap-3"><h3 className="text-2xl">{t.name}</h3>{t.remainingPurse !== null ? <div className="text-right"><p className="text-xs text-chalk-mute">Purse left</p><p className="font-display text-2xl tabular-nums text-gold">{formatBdt(t.remainingPurse)}</p></div> : null}</div>
-                <p className="mt-1 text-sm text-chalk-mute tabular-nums">{got.length} player{got.length === 1 ? "" : "s"} bought{t.spent !== null ? ` · ${formatBdt(t.spent)} spent` : ""}</p>
-                {got.length ? <ul className="mt-3 divide-y divide-chalk/10 text-sm">{got.map((p) => <li key={p.id} className="flex justify-between gap-3 py-1.5"><span className="truncate">{p.name}</span><span className="tabular-nums text-chalk-dim">{formatBdt(p.soldPrice ?? 0)}</span></li>)}</ul> : null}
+                <div className="flex items-start justify-between gap-3"><h3 className="text-2xl">{t.name}</h3>{t.remainingPurse !== null ? <div className="text-right"><p className="text-xs opacity-80">Purse left</p><p className="font-display text-2xl tabular-nums">{formatBdt(t.remainingPurse)}</p></div> : null}</div>
+                <p className="mt-1 text-sm tabular-nums opacity-80">{got.length} player{got.length === 1 ? "" : "s"} bought{t.spent !== null ? ` · ${formatBdt(t.spent)} spent` : ""}</p>
+                {got.length ? <ul className="mt-3 divide-y divide-[rgb(128_128_128/0.35)] text-sm">{got.map((p) => <li key={p.id} className="flex justify-between gap-3 py-1.5"><span className="truncate">{p.name}</span><span className="tabular-nums opacity-90">{formatBdt(p.soldPrice ?? 0)}</span></li>)}</ul> : null}
               </div>
             </li>); })}
         </ul>
@@ -103,7 +103,7 @@ function PlayerResults({ id, title, empty, players, teams, sold }: { id: string;
           {players.map((p) => (
             <li key={p.id} className="flex items-center gap-3 p-3">
               <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-pitch-700 font-display text-lg text-gold">{initials(p.name)}</span>
-              <span className="min-w-0 flex-1"><span className="block truncate font-medium">{p.name}</span><span className="block text-sm text-chalk-mute">{CATEGORY_LABELS[p.category]}{sold ? ` · ${teams.get(p.soldToTeamId ?? "")?.name ?? ""}` : ` · base ${formatBdt(p.basePrice)}`}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-medium">{p.name}</span><span className="block text-sm text-chalk-mute">{CATEGORY_LABELS[p.category]}{p.priceCategoryName ? ` · Cat. ${p.priceCategoryName}` : ""}{sold ? ` · ${teams.get(p.soldToTeamId ?? "")?.name ?? ""}` : ` · base ${formatBdt(p.basePrice)}`}</span></span>
               {sold ? <span className="text-right"><span className="block font-display text-2xl tabular-nums text-gold">{formatBdt(p.soldPrice ?? 0)}</span><span className="block text-xs text-chalk-mute">#{p.soldSeq} · {p.bidCount} bids</span></span> : null}
             </li>))}
         </ul>)}

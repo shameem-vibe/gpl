@@ -4,6 +4,7 @@ import { MATCH_STATUS_LABELS } from "@/domain/match-rules";
 import { oversText } from "@/domain/scoring/stats";
 import type { MatchWithTeams } from "@/lib/repositories/public-matches";
 import { formatDate, formatTime } from "@/lib/utils/format";
+import { teamTheme } from "@/lib/utils/team-theme";
 
 /** One fixture / live match / result. The live score is the most prominent element when a match is in play. */
 export function MatchCard({ item }: { item: MatchWithTeams }) {
@@ -23,10 +24,11 @@ export function MatchCard({ item }: { item: MatchWithTeams }) {
       <div className="mt-3 space-y-2">
         {[{ id: m.teamAId, t: teamA }, { id: m.teamBId, t: teamB }].map(({ id, t }) => {
           const s = m.status === "scheduled" || m.status === "postponed" || m.status === "cancelled" ? null : scoreOf(id);
+          const th = teamTheme(t?.primaryColor);
           return (
-            <div key={id} className="flex items-center justify-between gap-3">
-              <span className="flex min-w-0 items-center gap-2.5 text-lg font-medium"><span aria-hidden className="h-4 w-1.5 shrink-0 rounded-sm" style={{ background: t?.primaryColor ?? "#D4A93C" }} /><span className="truncate">{m.teamNames[id] ?? t?.name ?? id}</span></span>
-              {s ? <span className={`font-display tabular-nums ${live ? "text-3xl text-gold" : "text-xl text-chalk-dim"}`}>{s.text} <span className="text-sm text-chalk-mute">({s.overs})</span></span> : null}
+            <div key={id} style={th.surface} className="flex items-center justify-between gap-3 rounded-md px-3 py-2">
+              <span className="min-w-0 truncate text-lg font-medium">{m.teamNames[id] ?? t?.name ?? id}</span>
+              {s ? <span className={`font-display tabular-nums ${live ? "text-3xl" : "text-xl"}`}>{s.text} <span className="text-sm opacity-80">({s.overs})</span></span> : null}
             </div>
           );
         })}

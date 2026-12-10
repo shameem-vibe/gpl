@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SeasonBadges, TournamentCard, day, isRegistrationOpen, registrationLine } from "@/components/public/league-bits";
 import { TeamLogo } from "@/components/public/teams-players";
+import { teamTheme } from "@/lib/utils/team-theme";
 import { PageHeader } from "@/components/shared/page-header";
 import { Section } from "@/components/shared/section";
 import { RemoteImage } from "@/components/shared/remote-image";
@@ -51,8 +52,8 @@ export default async function SeasonPage({ params }: Props) {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {teams.map(({ team, squadSize, captainName }) => (
               <li key={team.id}>
-                <Link href={`/teams/${team.id}?season=${s.id}`} className="flex items-center gap-4 rounded-lg border border-chalk/10 bg-pitch-800/50 p-4 hover:border-gold/50">
-                  <TeamLogo team={team} /><span><span className="block text-xl font-medium">{team.name}</span><span className="text-sm text-chalk-mute">{squadSize} players{captainName ? ` · Captain ${captainName}` : ""}</span></span>
+                <Link href={`/teams/${team.id}?season=${s.id}`} style={teamTheme(team.primaryColor).surface} className="flex items-center gap-4 rounded-lg border-2 p-4 transition hover:brightness-110">
+                  <TeamLogo team={team} ring={teamTheme(team.primaryColor).fg} /><span><span className="block text-xl font-medium">{team.name}</span><span className="text-sm opacity-80">{squadSize} players{captainName ? ` · Captain ${captainName}` : ""}</span></span>
                 </Link>
               </li>
             ))}

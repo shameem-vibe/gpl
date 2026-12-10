@@ -13,7 +13,7 @@ function currentFrom(v: unknown): CurrentLot | null {
   const cat = (AUCTION_CATEGORIES as readonly unknown[]).includes(p.category) ? (p.category as CurrentLot["player"]["category"]) : "batsman";
   return {
     auctionPlayerId: str(x.auctionPlayerId), round: int(x.round), phase: x.phase === "bidding" ? "bidding" : "ready",
-    player: { playerId: str(p.playerId), name: str(p.name), imageUrl: typeof p.imageUrl === "string" ? p.imageUrl : null, village: str(p.village), role: (str(p.role) || "batsman") as CurrentLot["player"]["role"], category: cat, battingStyle: str(p.battingStyle), bowlingStyle: str(p.bowlingStyle), basePrice: int(p.basePrice) },
+    player: { playerId: str(p.playerId), name: str(p.name), imageUrl: typeof p.imageUrl === "string" ? p.imageUrl : null, village: str(p.village), role: (str(p.role) || "batsman") as CurrentLot["player"]["role"], category: cat, battingStyle: str(p.battingStyle), bowlingStyle: str(p.bowlingStyle), basePrice: int(p.basePrice), priceCategoryName: typeof p.priceCategoryName === "string" && p.priceCategoryName ? p.priceCategoryName : null },
     bid: typeof x.bid === "number" ? x.bid : null, leadingTeamId: typeof x.leadingTeamId === "string" ? x.leadingTeamId : null, bidCount: int(x.bidCount), lastBidId: null,
     recent: Array.isArray(x.recent) ? x.recent.map((r) => ({ teamId: str(rec(r).teamId), amount: int(rec(r).amount) })) : [],
   };

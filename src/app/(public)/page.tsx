@@ -44,7 +44,8 @@ export default async function HomePage() {
 
       <Section id="teams" title="Teams" href="/teams" sample={s.teams}><TeamGrid teams={data.teams} /></Section>
       <Section id="players" title="Players" href="/players" sample={s.players}><PlayerList players={data.players} /></Section>
-      <Section id="auction" title="Auction" sample={s.auction} className="pt-0"><AuctionBanner auction={data.auction} /></Section>
+      {/* No public auction (none created, hidden, or already completed): the whole section is left out instead of showing an empty heading. */}
+      {data.auction ? <Section id="auction" title="Auction" sample={s.auction} className="pt-0"><AuctionBanner auction={data.auction} /></Section> : null}
       <Section id="videos" title="Latest highlights" href="/videos" sample={s.videos}><VideoGrid videos={data.videos} /></Section>
       <Section id="news" title="Latest news" href="/news" sample={s.news}><NewsList news={data.news} /></Section>
 

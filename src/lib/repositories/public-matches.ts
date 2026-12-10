@@ -107,3 +107,22 @@ export const getPublicTournamentStats = cached("tournament-stats", async (tourna
   for (const m of finished) Object.assign(teamNames, m.teamNames);
   return { tournamentId, tournamentName: t.name, matches: inputs.length, stats, leaders: buildLeaderboards(stats, 10), teamNames };
 });
+
+export interface PublicStatsView { matches: number; leaders: Leaderboards; teamNames: Record<string, string> }
+
+/**
+ * Leaderboards for one season, or for one tournament of that season. Same rules as `getPublicTournamentStats` (published,
+ * finalized matches only; no-result and abandoned matches contribute nothing), but it can span every tournament of a season
+ * so the Stats page can be filtered season by season. Cached like the points table.
+ */
+export const getPublicStatsView = cached("stats-view", async (seasonId: string, tournamentId: string | null): Promise<PublicStatsView | null> => {
+  if (!isAdminConfigured()) return null;
+  const all = await listMatches(tournamentId ? { tournamentId, publishedOnly: true } : { seasonId, publishedOnly: true });
+  const finished = all.filter((m) => m.seasonId === seasonId && m.finalized && m.result && m.status !== "cancelled" && m.result.type !== "no_result" && m.result.type !== "abandoned");
+  const inputs = await Promise.all(finished.map(async (m) => ({
+    matchId: m.id, playerStats: await getPlayerStatsForMatch(m), manOfTheMatchId: m.awards?.manOfTheMatch?.playerId ?? null, mvpId: m.awards?.mvp?.playerId ?? null,
+  })));
+  const teamNames: Record<string, string> = {};
+  for (const m of finished) Object.assign(teamNames, m.teamNames);
+  return { matches: inputs.length, leaders: buildLeaderboards(aggregateTournamentStats(inputs), 10), teamNames };
+});

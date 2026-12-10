@@ -3,11 +3,13 @@ import { Users } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { RemoteImage } from "@/components/shared/remote-image";
 import { PLAYING_ROLE_LABELS } from "@/lib/constants/league";
+import { teamTheme } from "@/lib/utils/team-theme";
 import type { PlayerPublicProfile, PublicTeam } from "@/types/league";
 
-export function TeamLogo({ team, size = 56 }: { team: Pick<PublicTeam, "name" | "shortName" | "logoUrl" | "primaryColor">; size?: number }) {
+/** `ring` overrides the outline colour, used when the logo sits on a block already filled with the team colour. */
+export function TeamLogo({ team, size = 56, ring }: { team: Pick<PublicTeam, "name" | "shortName" | "logoUrl" | "primaryColor">; size?: number; ring?: string }) {
   return (
-    <span className="flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-pitch-950 font-display text-chalk-dim" style={{ width: size, height: size, boxShadow: `inset 0 0 0 2px ${team.primaryColor}` }}>
+    <span className="flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-pitch-950 font-display text-chalk-dim" style={{ width: size, height: size, boxShadow: `inset 0 0 0 2px ${ring ?? teamTheme(team.primaryColor).bg}` }}>
       <RemoteImage src={team.logoUrl} alt={`${team.name} logo`} width={size} height={size} className="h-full w-full object-cover" fallback={<span aria-hidden>{team.shortName}</span>} />
     </span>
   );
@@ -17,17 +19,19 @@ export function TeamGrid({ teams }: { teams: PublicTeam[] }) {
   if (!teams.length) return <EmptyState icon={Users} title="Teams are not announced yet" description="Squads will be listed after the player auction." />;
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {teams.map((t) => (
-        <li key={t.id}>
-          <Link href={`/teams/${t.id}`} className="flex h-full flex-col overflow-hidden rounded-lg border border-chalk/10 bg-pitch-800/50 hover:border-gold/50">
-            <div className="h-2" style={{ background: t.primaryColor }} aria-hidden />
-            <div className="flex items-center gap-4 p-5">
-              <TeamLogo team={t} />
-              <div className="min-w-0"><h3 className="truncate text-2xl">{t.name}</h3><p className="text-sm text-chalk-mute">{t.shortName}</p></div>
-            </div>
-          </Link>
-        </li>
-      ))}
+      {teams.map((t) => {
+        const th = teamTheme(t.primaryColor);
+        return (
+          <li key={t.id}>
+            <Link href={`/teams/${t.id}`} style={th.surface} className="flex h-full flex-col overflow-hidden rounded-lg border-2 transition hover:brightness-110 focus-visible:outline-offset-4">
+              <div className="flex items-center gap-4 p-5">
+                <TeamLogo team={t} ring={th.fg} />
+                <div className="min-w-0"><h3 className="truncate text-2xl">{t.name}</h3><p className="text-sm opacity-80">{t.shortName}</p></div>
+              </div>
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }

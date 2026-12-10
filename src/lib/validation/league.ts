@@ -119,9 +119,12 @@ export const updateSeasonTeamSchema = z.object({ ownerName: longText(80, "Owner 
 export const captainsSchema = z.object({ captainPlayerId: idSchema.nullable(), viceCaptainPlayerId: idSchema.nullable() }).strict();
 
 // ---------- Players ----------
+/** People type phone numbers with Bengali digits (০১৭১২…). They are converted to 0-9 before any check or storage. */
+export const bengaliDigitsToAscii = (v: string) => v.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
+
 /** Bangladeshi mobile numbers, stored as 01XXXXXXXXX. */
 export const phoneSchema = z.string().trim()
-  .transform((v) => v.replace(/[\s-]/g, "").replace(/^(\+?88)/, ""))
+  .transform((v) => bengaliDigitsToAscii(v).replace(/[\s-]/g, "").replace(/^(\+?88)/, ""))
   .pipe(z.string().regex(/^01[3-9]\d{8}$/, "Enter a valid Bangladeshi mobile number (01XXXXXXXXX)."));
 export const dobSchema = dateOnly.refine((v) => {
   const age = (Date.now() - new Date(`${v}T00:00:00Z`).getTime()) / (365.25 * 24 * 3600 * 1000);
@@ -165,6 +168,8 @@ export const updateSeasonPlayerSchema = z.object({
   registrationStatus: z.enum(REGISTRATION_STATUSES),
   participationStatus: z.enum(PARTICIPATION_STATUSES),
   jerseyNumber: jersey,
+  /** Price category tag; null clears it. The service checks the category exists and is active. */
+  categoryId: idSchema.nullable(),
 }).partial().strict().refine((v) => Object.keys(v).length > 0, { message: "Nothing to update." });
 
 // ---------- Squads ----------

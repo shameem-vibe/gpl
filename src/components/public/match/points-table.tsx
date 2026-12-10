@@ -1,5 +1,6 @@
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import type { StandingWithTeam } from "@/lib/repositories/public-matches";
+import { teamTheme } from "@/lib/utils/team-theme";
 
 const n = "text-right tabular-nums";
 
@@ -14,7 +15,7 @@ export function PointsTable({ rows, played }: { rows: StandingWithTeam[]; played
           {rows.map((r, i) => (
             <TR key={r.teamId}>
               <TD className="text-chalk-mute">{i + 1}</TD>
-              <TD><span className="flex items-center gap-2.5 font-medium"><span aria-hidden className="h-4 w-1.5 rounded-sm" style={{ background: r.team?.primaryColor ?? "#D4A93C" }} />{r.team?.name ?? r.teamId}</span></TD>
+              <TD><span className="inline-block rounded px-2.5 py-1 font-medium" style={teamTheme(r.team?.primaryColor).surface}>{r.team?.name ?? r.teamId}</span></TD>
               <TD className={n}>{r.played}</TD><TD className={n}>{r.won}</TD><TD className={n}>{r.lost}</TD><TD className={`${n} hidden sm:table-cell`}>{r.tied}</TD><TD className={`${n} hidden sm:table-cell`}>{r.noResult}</TD>
               <TD className={`${n} font-display text-xl text-gold`}>{r.points}</TD>
               <TD className={n}>{r.nrr > 0 ? "+" : ""}{r.nrr.toFixed(3)}</TD>

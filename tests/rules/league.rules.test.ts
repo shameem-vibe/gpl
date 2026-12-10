@@ -78,7 +78,7 @@ describe("private and server-only league data", () => {
 });
 
 describe("no client can write league data, whatever the role", () => {
-  const targets = ["seasons/s1", "teams/t1", "players/active", "players/active/private/profile", "tournaments/live", "seasonTeams/s1_t1", "seasonPlayers/s1_active", "settings/currentSeason"];
+  const targets = ["seasons/s1", "teams/t1", "players/active", "players/active/private/profile", "tournaments/live", "seasonTeams/s1_t1", "seasonPlayers/s1_active", "settings/currentSeason", "playerCategories/gold"];
   it("denies create, update and delete", async () => {
     for (const r of [undefined, ...ROLES]) {
       for (const t of targets) {
@@ -88,6 +88,9 @@ describe("no client can write league data, whatever the role", () => {
         await assertFails(deleteDoc(doc(db, t)));
       }
     }
+  });
+  it("keeps player price categories server-only: nobody can read them from a client", async () => {
+    for (const r of [undefined, ...ROLES]) await assertFails(getDoc(doc(as(r), "playerCategories/gold")));
   });
   it("prevents promoting yourself into a squad or switching the current season from a client", async () => {
     await assertFails(setDoc(doc(as("admin"), "seasonPlayers/s1_me"), { teamId: "t1" }));

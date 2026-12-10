@@ -3,16 +3,17 @@ import { useState } from "react";
 import { Radio } from "lucide-react";
 import { CommentaryFeed } from "@/components/public/match/commentary-feed";
 import { LiveBoard } from "@/components/public/match/live-board";
+import { MatchCharts } from "@/components/public/match/match-charts";
 import { InningsScorecard } from "@/components/public/match/scorecard";
 import { useLiveMatch, type LiveData } from "@/components/public/match/use-live-match";
 import { YouTubeEmbed } from "@/components/public/content/youtube-embed";
 import { playerNames } from "@/domain/scoring/context";
 import type { Match } from "@/types/match";
 
-type Tab = "live" | "scorecard" | "commentary" | "info";
-const TABS: { id: Tab; label: string }[] = [{ id: "live", label: "Live" }, { id: "scorecard", label: "Scorecard" }, { id: "commentary", label: "Commentary" }, { id: "info", label: "Squads & info" }];
+type Tab = "live" | "scorecard" | "charts" | "commentary" | "info";
+const TABS: { id: Tab; label: string }[] = [{ id: "live", label: "Live" }, { id: "scorecard", label: "Scorecard" }, { id: "charts", label: "Charts" }, { id: "commentary", label: "Commentary" }, { id: "info", label: "Squads & info" }];
 
-export function MatchCenter({ match, initial, youtubeId }: { match: Match; initial: LiveData; youtubeId: string | null }) {
+export function MatchCenter({ match, initial, youtubeId, teamColors = {} }: { match: Match; initial: LiveData; youtubeId: string | null; teamColors?: Record<string, string> }) {
   const { data, mode } = useLiveMatch(match.id, initial);
   const [tab, setTab] = useState<Tab>("live");
   const names = playerNames(match);
@@ -33,11 +34,14 @@ export function MatchCenter({ match, initial, youtubeId }: { match: Match; initi
 
       <div role="tabpanel" id="panel-live" aria-labelledby="tab-live" hidden={tab !== "live"} className="space-y-5">
         {youtubeId && (data.fields.status === "live" || data.fields.status === "innings_break") ? <YouTubeEmbed id={youtubeId} title={`${teamName(match.teamAId)} v ${teamName(match.teamBId)} live stream`} /> : null}
-        <LiveBoard fields={data.fields} state={data.state} names={names} teamName={teamName} />
+        <LiveBoard fields={data.fields} state={data.state} names={names} teamName={teamName} teamColors={teamColors} />
         {data.feed.length ? <div><h3 className="mb-3 text-2xl">Latest</h3><CommentaryFeed items={data.feed.slice(0, 6)} /></div> : null}
       </div>
       <div role="tabpanel" id="panel-scorecard" aria-labelledby="tab-scorecard" hidden={tab !== "scorecard"} className="space-y-5">
-        {started ? innings.map((i) => <InningsScorecard key={i.number} innings={i} names={names} teamName={teamName} xi={xiOf(i.battingTeamId)} />) : <p className="rounded-lg border border-dashed border-chalk/20 p-8 text-center text-chalk-mute">The scorecard appears once the first ball is bowled.</p>}
+        {started ? innings.map((i) => <InningsScorecard key={i.number} innings={i} names={names} teamName={teamName} xi={xiOf(i.battingTeamId)} teamColors={teamColors} />) : <p className="rounded-lg border border-dashed border-chalk/20 p-8 text-center text-chalk-mute">The scorecard appears once the first ball is bowled.</p>}
+      </div>
+      <div role="tabpanel" id="panel-charts" aria-labelledby="tab-charts" hidden={tab !== "charts"}>
+        <MatchCharts innings={innings} teamName={teamName} teamColors={teamColors} />
       </div>
       <div role="tabpanel" id="panel-commentary" aria-labelledby="tab-commentary" hidden={tab !== "commentary"}><CommentaryFeed items={data.feed} /></div>
       <div role="tabpanel" id="panel-info" aria-labelledby="tab-info" hidden={tab !== "info"} className="grid gap-6 md:grid-cols-2">

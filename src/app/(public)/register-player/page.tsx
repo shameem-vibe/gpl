@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarClock, Lock, Search } from "lucide-react";
 import { RegistrationForm } from "@/components/public/registration/registration-form";
 import { day } from "@/components/public/league-bits";
+import { Bn } from "@/components/public/registration/form-kit";
 import { PageHeader } from "@/components/shared/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -34,8 +35,8 @@ export default async function RegisterPlayerPage() {
       <PageHeader title="Register as a player" description="Apply for a place in the next GPL season. Selected players go into the player auction." />
       <div className="container max-w-3xl py-10 md:py-14">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-chalk/10 p-4">
-          <p className="text-chalk-dim">Already applied?</p>
-          <Button asChild variant="outline" size="sm"><Link href="/track-application"><Search className="h-4 w-4" aria-hidden />Track your application</Link></Button>
+          <p className="text-chalk-dim"><Bn>আগেই আবেদন করেছেন?</Bn> · Already applied?</p>
+          <Button asChild variant="outline" size="sm"><Link href="/track-application"><Search className="h-4 w-4" aria-hidden /><Bn>আবেদনের অবস্থা দেখুন</Bn> · Track your application</Link></Button>
         </div>
 
         {!configured ? (
@@ -43,6 +44,7 @@ export default async function RegisterPlayerPage() {
         ) : defaultSeason ? (
           <>
             <Alert variant="success" className="mb-6">
+              <Bn className="block">রেজিস্ট্রেশন চলছে, শেষ তারিখ {day(defaultSeason.registrationEndDate)}।</Bn>
               Registration is open{open.length === 1 ? ` for ${defaultSeason.name}` : ""} until {day(defaultSeason.registrationEndDate)}.
             </Alert>
             <RegistrationForm seasons={open} defaultSeasonId={defaultSeason.id} />

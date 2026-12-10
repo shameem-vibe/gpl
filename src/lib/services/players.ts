@@ -1,3 +1,4 @@
+import { playerCategoryRef, toPlayerCategory } from "@/lib/repositories/player-categories";
 import "server-only";
 import { seasonPlayerId, slugify } from "@/domain/ids";
 import { isSeasonStructureLocked, SEASON_VIOLATION_MESSAGES } from "@/domain/season-rules";
@@ -126,7 +127,7 @@ export async function enrollPlayerInSeason(
 
 export async function updateSeasonPlayer(
   actor: AdminUser, seasonId: string,
-  patch: { playerId: string; registrationStatus?: "pending" | "approved" | "rejected"; participationStatus?: "active" | "withdrawn"; jerseyNumber?: number | null },
+  patch: { playerId: string; registrationStatus?: "pending" | "approved" | "rejected"; participationStatus?: "active" | "withdrawn"; jerseyNumber?: number | null; categoryId?: string | null },
 ): Promise<void> {
   const id = seasonPlayerId(seasonId, patch.playerId);
   await adminDb().runTransaction(async (tx) => {
@@ -134,6 +135,12 @@ export async function updateSeasonPlayer(
     const cur = toSeasonPlayer(await tx.get(seasonPlayerRef(id)));
     if (!cur) throw notFound("Season player");
 
+    const nextCategory = patch.categoryId !== undefined ? patch.categoryId : (cur.categoryId ?? null);
+    if (patch.categoryId && patch.categoryId !== (cur.categoryId ?? null)) {
+      const cat = toPlayerCategory(await tx.get(playerCategoryRef(patch.categoryId)));
+      if (!cat) throw new HttpError(400, "That player category does not exist.");
+      if (cat.status !== "active") throw new HttpError(409, "That player category is inactive.");
+    }
     const reg = patch.registrationStatus ?? cur.registrationStatus;
     const part = patch.participationStatus ?? cur.participationStatus;
     if (cur.teamId && (reg !== "approved" || part !== "active")) {
@@ -148,9 +155,10 @@ export async function updateSeasonPlayer(
       ...(reg !== cur.registrationStatus ? { registrationStatus: { from: cur.registrationStatus, to: reg } } : {}),
       ...(part !== cur.participationStatus ? { participationStatus: { from: cur.participationStatus, to: part } } : {}),
       ...(jersey !== cur.jerseyNumber ? { jerseyNumber: { from: cur.jerseyNumber === null ? null : String(cur.jerseyNumber), to: jersey === null ? null : String(jersey) } } : {}),
+      ...(nextCategory !== (cur.categoryId ?? null) ? { categoryId: { from: cur.categoryId ?? null, to: nextCategory } } : {}),
     };
     if (!Object.keys(changes).length) throw new HttpError(400, "Nothing changed.");
-    tx.update(seasonPlayerRef(id), { registrationStatus: reg, participationStatus: part, jerseyNumber: jersey, updatedAt: serverTimestamp(), updatedBy: actor.uid });
+    tx.update(seasonPlayerRef(id), { registrationStatus: reg, participationStatus: part, jerseyNumber: jersey, categoryId: nextCategory, updatedAt: serverTimestamp(), updatedBy: actor.uid });
     auditIn(tx, { actor: actorOf(actor), action: "player.season_update", targetType: "seasonPlayer", targetId: id, summary: `Updated ${patch.playerId} in ${seasonId}`, changes });
   });
 }

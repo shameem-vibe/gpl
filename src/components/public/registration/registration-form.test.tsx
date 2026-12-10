@@ -37,4 +37,11 @@ describe("public registration form", () => {
     expect(many).toContain("Winter Cup");
     expect(many).toContain("GPL Season 1 (current)");
   });
+  it("shows every field with a Bengali name next to the English one, in Hind Siliguri", () => {
+    const html = render();
+    for (const bn of ["পূর্ণ নাম", "জন্ম তারিখ", "মোবাইল নম্বর", "গ্রাম", "পূর্ণ ঠিকানা", "খেলার ভূমিকা", "ব্যাটিং স্টাইল", "বোলিং স্টাইল", "আবেদন জমা দিন", "কীভাবে আবেদন করবেন"]) expect(html, bn).toContain(bn);
+    expect(html).toContain('lang="bn"');
+    expect(html).toContain("font-bn");
+    expect(html).toContain("ডানহাতি ব্যাটসম্যান (Right-hand bat)");
+  });
 });

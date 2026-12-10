@@ -7,6 +7,7 @@ import { liveFields } from "@/domain/scoring/public-view";
 import { getPublicStreamForMatch } from "@/lib/repositories/public-content";
 import { getPublicMatch, readLiveSnapshot } from "@/lib/repositories/public-matches";
 import { formatDate, formatTime } from "@/lib/utils/format";
+import { safeTeamColor, teamTheme } from "@/lib/utils/team-theme";
 import { idSchema } from "@/lib/validation/league";
 
 export const revalidate = 30;
@@ -27,14 +28,14 @@ export default async function MatchPage({ params }: Props) {
   if (!x) notFound();
   const { match: m, teamA, teamB } = x;
   const [snap, stream] = await Promise.all([readLiveSnapshot(m.id), getPublicStreamForMatch(m.id)]);
-  const color = (t: typeof teamA) => t?.primaryColor ?? "#D4A93C";
+  const teamColors: Record<string, string> = { [m.teamAId]: safeTeamColor(teamA?.primaryColor), [m.teamBId]: safeTeamColor(teamB?.primaryColor) };
   return (
     <>
       <div className="stripes border-b border-chalk/10 bg-pitch-800/40">
         <div className="container py-8 md:py-12">
           <p className="text-sm text-chalk-mute"><Link href="/matches" className="text-gold hover:underline">Fixtures</Link> · {m.title}{m.stage ? ` · ${m.stage}` : ""} · {MATCH_STATUS_LABELS[m.status]}</p>
           <h1 className="mt-2 flex flex-wrap items-center gap-x-4 text-5xl md:text-7xl">
-            <span style={{ borderBottom: `4px solid ${color(teamA)}` }}>{m.teamNames[m.teamAId]}</span><span className="text-chalk-mute">v</span><span style={{ borderBottom: `4px solid ${color(teamB)}` }}>{m.teamNames[m.teamBId]}</span>
+            <span className="rounded-md px-4 py-1" style={teamTheme(teamA?.primaryColor).surface}>{m.teamNames[m.teamAId]}</span><span className="text-chalk-mute">v</span><span className="rounded-md px-4 py-1" style={teamTheme(teamB?.primaryColor).surface}>{m.teamNames[m.teamBId]}</span>
           </h1>
           <p className="mt-3 text-chalk-dim">{formatDate(m.startsAt)}, {formatTime(m.startsAt)} · {m.venue}{m.ground ? ` (${m.ground})` : ""} · {m.formatLabel}</p>
           {m.toss ? <p className="mt-1 text-chalk-dim">{m.teamNames[m.toss.winnerTeamId]} won the toss and chose to {m.toss.decision === "bat" ? "bat" : "bowl"}{m.toss.note ? `. ${m.toss.note}` : ""}</p> : null}
@@ -50,7 +51,7 @@ export default async function MatchPage({ params }: Props) {
         </div>
       </div>
       <div className="container py-8">
-        <MatchCenter match={m} initial={{ fields: liveFields(m), state: snap.state, feed: snap.feed }} youtubeId={stream?.youtubeId ?? null} />
+        <MatchCenter match={m} initial={{ fields: liveFields(m), state: snap.state, feed: snap.feed }} youtubeId={stream?.youtubeId ?? null} teamColors={teamColors} />
       </div>
     </>
   );

@@ -69,10 +69,12 @@ export const purseAdjustSchema = z.object({
 export const addPlayersSchema = z.object({
   playerIds: z.array(idSchema).min(1, "Choose at least one player.").max(50, "Add at most 50 players at a time.").transform((v) => [...new Set(v)]),
   category: category.optional(),
+  /** Tag every chosen player with this price category; its base price is used unless `basePrice` is given. */
+  priceCategoryId: idSchema.optional(),
   basePrice: money("Base price", 1).optional(),
 }).strict();
 export const updatePoolPlayerSchema = z.object({
-  category, basePrice: money("Base price", 1), order: count("Order", 0, 9999), priority: z.boolean(),
+  category, priceCategoryId: idSchema.nullable(), basePrice: money("Base price", 1), order: count("Order", 0, 9999), priority: z.boolean(),
   status: z.enum(["pending", "withdrawn", "unavailable"]), notes: longText(1000, "Notes"),
 }).partial().strict().refine((v) => Object.keys(v).length > 0, { message: "Nothing to update." });
 export type UpdatePoolPlayerInput = z.infer<typeof updatePoolPlayerSchema>;
@@ -91,5 +93,5 @@ export const reopenSchema = z.object({ playerId: idSchema }).strict();
 export const cancelRoundSchema = lotRefSchema.extend({ reason: text(3, 200, "Reason") }).strict();
 
 export const poolListQuerySchema = z.object({
-  q: z.string().trim().max(60).optional(), status: z.enum(LOT_STATUSES).optional(), category: category.optional(),
+  q: z.string().trim().max(60).optional(), status: z.enum(LOT_STATUSES).optional(), category: category.optional(), pc: idSchema.optional(),
 }).partial();

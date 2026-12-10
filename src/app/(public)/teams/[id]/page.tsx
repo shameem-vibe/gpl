@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { day } from "@/components/public/league-bits";
 import { PLAYING_ROLE_LABELS, SEASON_STATUS_LABELS } from "@/lib/constants/league";
 import { getCurrentPublicSeason, getPublicSquad, getPublicTeam, getPublicTeamSeasons } from "@/lib/repositories/public-league";
+import { teamTheme } from "@/lib/utils/team-theme";
 import { isSafeImageUrl } from "@/lib/validation/image-url";
 import { idSchema } from "@/lib/validation/league";
 import { Users } from "lucide-react";
@@ -33,15 +34,18 @@ export default async function TeamPage({ params, searchParams }: Props) {
   const current = await getCurrentPublicSeason();
   const shown = history.find((h) => wanted.success && h.season.id === wanted.data) ?? history.find((h) => h.season.id === current?.id) ?? history[0];
   const squad = shown ? await getPublicSquad(shown.season.id, team.id) : [];
+  const theme = teamTheme(team.primaryColor);
 
   return (
     <>
       <PageHeader title={team.name} description={team.description || undefined} />
-      <div className="container flex flex-wrap items-center gap-4 pt-8">
-        <TeamLogo team={team} size={72} />
-        <div>
-          <p className="text-chalk-dim">{team.shortName}{team.ownerName ? ` · Owner: ${team.ownerName}` : ""}</p>
-          {team.status === "inactive" ? <Badge variant="neutral" className="mt-1">Not competing currently</Badge> : null}
+      <div className="container pt-8">
+        <div className="flex flex-wrap items-center gap-4 rounded-lg border-2 p-5" style={theme.surface}>
+          <TeamLogo team={team} size={72} ring={theme.fg} />
+          <div>
+            <p className="text-lg font-medium">{team.shortName}{team.ownerName ? ` · Owner: ${team.ownerName}` : ""}</p>
+            {team.status === "inactive" ? <Badge variant="neutral" className="mt-1">Not competing currently</Badge> : null}
+          </div>
         </div>
       </div>
 

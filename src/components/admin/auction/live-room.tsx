@@ -96,7 +96,7 @@ export function LiveRoom({ initial, canOperate, canBid }: { initial: AdminAuctio
 
   const pickRow = (p: AuctionPlayer, label = "Bring up") => (
     <li key={p.id} className="flex items-center justify-between gap-3 py-2">
-      <span className="min-w-0"><span className="block truncate font-medium">{p.name}</span><span className="text-xs text-chalk-mute">{CATEGORY_LABELS[p.category]} · base {formatBdt(p.basePrice)}{p.priority ? " · priority" : ""}</span></span>
+      <span className="min-w-0"><span className="block truncate font-medium">{p.name}</span><span className="text-xs text-chalk-mute">{CATEGORY_LABELS[p.category]}{p.priceCategoryName ? ` · Cat. ${p.priceCategoryName}` : ""} · base {formatBdt(p.basePrice)}{p.priority ? " · priority" : ""}</span></span>
       {canOperate && live && !cur ? <Button size="sm" variant="outline" disabled={busy} onClick={() => void act("live/select", { playerId: p.playerId })}>{label}</Button> : null}
     </li>
   );
@@ -129,7 +129,7 @@ export function LiveRoom({ initial, canOperate, canBid }: { initial: AdminAuctio
                     fallback={<span aria-hidden className="flex h-full items-center justify-center font-display text-7xl text-gold">{cur.player.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>} />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">{cur.phase === "bidding" ? <LiveBadge /> : <Badge variant="gold">On the block</Badge>}<Badge>{CATEGORY_LABELS[cur.player.category]}</Badge></div>
+                  <div className="flex flex-wrap items-center gap-2">{cur.phase === "bidding" ? <LiveBadge /> : <Badge variant="gold">On the block</Badge>}<Badge>{CATEGORY_LABELS[cur.player.category]}</Badge>{cur.player.priceCategoryName ? <Badge variant="gold">Category {cur.player.priceCategoryName}</Badge> : null}</div>
                   <h2 className="mt-3 text-4xl leading-tight md:text-6xl">{cur.player.name}</h2>
                   <p className="mt-1 text-chalk-dim">{cur.player.village ? `${cur.player.village} · ` : ""}{cur.player.role.replace("_", "-")}</p>
                   <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-sm"><div><dt className="text-chalk-mute">Batting</dt><dd>{cur.player.battingStyle || "—"}</dd></div><div><dt className="text-chalk-mute">Bowling</dt><dd>{cur.player.bowlingStyle || "—"}</dd></div><div><dt className="text-chalk-mute">Base price</dt><dd className="tabular-nums">{formatBdt(cur.player.basePrice)}</dd></div></dl>

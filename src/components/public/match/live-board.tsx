@@ -2,9 +2,10 @@ import { chaseOf, oversText, runRate, strikeRate, economy, type ScoreState } fro
 import { LiveBadge } from "@/components/ui/badge";
 import { BallBubble } from "@/components/public/match/scorecard";
 import type { LiveFields } from "@/domain/scoring/public-view";
+import { teamTheme } from "@/lib/utils/team-theme";
 
 /** The hero of the match page: the score is the largest thing on the screen. */
-export function LiveBoard({ fields, state, names, teamName }: { fields: LiveFields; state: ScoreState | null; names: Record<string, string>; teamName: (id: string) => string }) {
+export function LiveBoard({ fields, state, names, teamName, teamColors = {} }: { fields: LiveFields; state: ScoreState | null; names: Record<string, string>; teamName: (id: string) => string; teamColors?: Record<string, string> }) {
   const inn = state?.innings[state.innings.length - 1];
   const pn = (id: string | null) => (id ? names[id] ?? id : "—");
   const inPlay = fields.status === "live" || fields.status === "innings_break";
@@ -25,7 +26,7 @@ export function LiveBoard({ fields, state, names, teamName }: { fields: LiveFiel
         {fields.status === "live" && state?.phase === "in_play" ? <LiveBadge /> : <span className="rounded bg-pitch-700 px-2 py-0.5 text-xs font-medium text-chalk-dim">{fields.status === "innings_break" ? "Innings break" : fields.finalized ? "Final" : state?.phase === "ended" ? "Result pending" : "Match"}</span>}
         <span className="text-sm text-chalk-mute">{inn.isSuperOver ? "Super over" : `Innings ${inn.number}`}</span>
       </div>
-      <p className="mt-3 text-lg text-chalk-dim">{teamName(inn.battingTeamId)}{inn.status === "in_progress" ? " batting" : ""}</p>
+      <p className="mt-3 inline-block rounded px-3 py-1 text-lg font-medium" style={teamTheme(teamColors[inn.battingTeamId]).surface}>{teamName(inn.battingTeamId)}{inn.status === "in_progress" ? " batting" : ""}</p>
       <div className="flex flex-wrap items-end justify-between gap-x-6">
         <p className="font-display text-7xl leading-none tabular-nums text-gold sm:text-8xl" aria-label={`${inn.runs} for ${inn.wickets}`}>{inn.runs}<span className="text-chalk-dim">/{inn.wickets}</span></p>
         <p className="pb-1 font-display text-3xl tabular-nums sm:text-4xl">{oversText(inn.legalBalls)}<span className="ml-1 text-base text-chalk-mute">/ {inn.maxBalls / 6} ov</span></p>

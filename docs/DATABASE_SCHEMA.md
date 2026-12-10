@@ -15,6 +15,7 @@ Dates are Firestore Timestamps in the database and ISO strings at the app bounda
 | `.../lots/{lotId}/bids/{bidId}` | teamId, amount, createdAt, by. Immutable. | yes |
 | `.../auctions/{aid}/purses/{teamId}` | total, spent, remaining. Transaction-only writes. | yes |
 | `teams/{tid}` | permanent team identity, see below | yes |
+| `playerCategories/{cid}` | price category: name, basePrice, color, order, description, status. See "Player price categories" below. | no (server only) |
 | `players/{pid}` | public-safe profile fields only, see below | active and retired only |
 | `players/{pid}/private/profile` | phoneNumber, email, address, dateOfBirth | no (server only) |
 | `tournaments/{tid}` | see below | not drafts |
@@ -38,7 +39,7 @@ Add a `schemaVersion` field to documents whose shape changes; migrate with a one
 Firebase Auth holds credentials (hashed by Firebase; no password is ever stored by this app). The role is a signed **custom claim** `{ role }` on the Auth user, mirrored in `users/{uid}.role`. Login succeeds only when the claim and the Firestore record agree and `active` is true. The `disabled` flag on the Auth user mirrors `active == false`.
 
 ## Audit actions
-`season.create/update/activate/complete/archive/set_current/registration_toggle`, `registration.submit/applicant_response/review/approve/reject/waitlist/request_info/reopen/note/player_created/player_linked` (Phase 4), `tournament.create/update/status_change/teams_update`, `team.create/update/status_change/season_register/season_update/season_withdraw`, `player.create/update/status_change/season_enroll/season_update`, `squad.add/remove/transfer/captain_change`, `image.upload/remove` (Phase 3). Phase 5: `content.create/update/publish/unpublish` (targets news, video, sponsor, stream), `match.create/update/reschedule/status_change/lineup/toss/start/finalize/reopen`, `score.undo`, `score.rebuild`. Individual balls are NOT audited (each ball document records the scorer and time); corrections, finalization and reopening are. Phase 2: `auth.login`, `auth.login_denied`, `auth.logout`, `user.create`, `user.update`, `user.role_change`, `user.deactivate`, `user.reactivate`, `user.reset_link_issued`. `changes` never contains passwords, tokens or links.
+`season.create/update/activate/complete/archive/set_current/registration_toggle`, `registration.submit/applicant_response/review/approve/reject/waitlist/request_info/reopen/note/player_created/player_linked` (Phase 4), `tournament.create/update/status_change/teams_update`, `team.create/update/status_change/season_register/season_update/season_withdraw`, `category.create/update/status_change`, `player.create/update/status_change/season_enroll/season_update`, `squad.add/remove/transfer/captain_change`, `image.upload/remove` (Phase 3). Phase 5: `content.create/update/publish/unpublish` (targets news, video, sponsor, stream), `match.create/update/reschedule/status_change/lineup/toss/start/finalize/reopen`, `score.undo`, `score.rebuild`. Individual balls are NOT audited (each ball document records the scorer and time); corrections, finalization and reopening are. Phase 2: `auth.login`, `auth.login_denied`, `auth.logout`, `user.create`, `user.update`, `user.role_change`, `user.deactivate`, `user.reactivate`, `user.reset_link_issued`. `changes` never contains passwords, tokens or links.
 
 ## Migration note
 Phase 1 documented the audit timestamp as `at`; Phase 2 uses `createdAt`. No audit data existed before Phase 2, so no migration is needed.
@@ -79,7 +80,7 @@ Visibility: active and retired are public (retired keep a history page), inactiv
 `dateOfBirth`, `phoneNumber` (normalised 01XXXXXXXXX), `email`, `address`, `updatedAt`. Server-only (no rule matches this path). Read only for roles holding `players:manage`.
 
 ### `seasonPlayers/{sid}_{pid}`
-`seasonId`, `playerId`, `teamId` (null until assigned; one team per player per season by construction), `jerseyNumber`, `registrationStatus` (`pending` | `approved` | `rejected`), `participationStatus` (`active` | `withdrawn`), `auctionStatus` (`not_listed` | `in_pool` | `sold` | `unsold`; owned by Phase 6), timestamps.
+`seasonId`, `playerId`, `teamId` (null until assigned; one team per player per season by construction), `jerseyNumber`, `registrationStatus` (`pending` | `approved` | `rejected`), `participationStatus` (`active` | `withdrawn`), `auctionStatus` (`not_listed` | `in_pool` | `sold` | `unsold`; owned by Phase 6), `categoryId` (price category tag for this season, `playerCategories/{id}`; absent or null = untagged), timestamps.
 Eligible for a squad = `approved` and `active` and no team. Jersey numbers are unique within a team's squad. Squad size is capped at 25.
 
 ### `seasonPlayers/{sid}_{pid}/history/{id}` (append-only)
@@ -199,7 +200,7 @@ All money is an integer number of taka. Dates are ISO strings (Bangladesh time i
 |---|---|---|
 | `auctions/{id}` | name, seasonId, tournamentId, description, venue, scheduledAt, status, currency, `rules{initialPurse, minBidIncrement, quickIncrements[], minSquadSize, maxSquadSize, minBasePrice, categoryBasePrices{}, categoryLimits{}, allowedCategories[], allowUnsoldReentry}`, rulesText, eligibilityNote, publicVisible, showPublicPurses, `teams[]` (id, name, shortName, logoUrl, primaryColor snapshot), `stats{total, open, sold, unsold, inactive}`, `current` (lot on the block, see below), counters `eventSeq, lotSeq, soldSeq, bidSeq`, startedAt, completedAt, createdAt, updatedAt, schemaVersion | only if `publicVisible` and status in scheduled/ready/live/paused/completed |
 | `auctionTeams/{auctionId}_{teamId}` | auctionId, seasonId, teamId, name/shortName/logoUrl/primaryColor, initialPurse, adjustment, spent, remainingPurse, squadStart, playersBought, categoryCounts{} | no (server only) |
-| `auctionPlayers/{auctionId}_{playerId}` | auctionId, seasonId, playerId, name, imageUrl, village, role, battingStyle, bowlingStyle, category, basePrice, order, priority, status, round, reentries, soldToTeamId, soldPrice, soldSeq, bidCount | no (served through the sanitised public API) |
+| `auctionPlayers/{auctionId}_{playerId}` | auctionId, seasonId, playerId, name, imageUrl, village, role, battingStyle, bowlingStyle, category, priceCategoryId, priceCategoryName, basePrice, order, priority, status, round, reentries, soldToTeamId, soldPrice, soldSeq, bidCount | no (served through the sanitised public API) |
 | `auctionNotes/{auctionId}_{playerId}` | notes, updatedBy | no |
 | `auctions/{id}/bids/{requestKey}` | auctionPlayerId, playerId, teamId, amount, seq, round, status (accepted/outbid/won/void), bidderUid, bidderRole, createdAt. Immutable apart from status. | no |
 | `auctions/{id}/events/{seq}` | seq, type, auctionPlayerId, teamId, amount, note, actorUid, actorRole, at. Append-only. | no |
@@ -217,3 +218,14 @@ All money is an integer number of taka. Dates are ISO strings (Bangladesh time i
 ## Awards and player statistics (after Phase 6)
 `matches/{id}.awards` = { manOfTheMatch: {playerId, name, teamId} | null, mvp: {...} | null, note, updatedAt } (absent until chosen; public with the match).
 `matches/{id}.result.playerStats[]` = { playerId, name, teamId, bat: {runs, balls, fours, sixes, out} | null, bowl: {legalBalls, runs, wickets, maidens} | null, catches, stumpings, runOuts, points }, written when the match is finalized (empty for no-result). Absent on matches finalized earlier: readers rebuild it from the scorecard. No new collections and no new indexes. Audit actions added: `match.awards`, `player.import`.
+
+
+## Player price categories
+
+`playerCategories/{slug}`: `name` (unique, case-insensitive), `basePrice` (integer taka), `color` (`#RRGGBB`, badge), `order`, `description`, `status` (`active` | `inactive`), timestamps, `schemaVersion`. League-wide (like `teams`); never deleted, only made inactive. Server-only (rules deny all client access); managed at `/admin/categories` with the `auction:setup` permission (`auction:read` to view).
+
+- **Tagging.** A player's category for a season is `seasonPlayers.categoryId`. It is set on the season's Players page, or while adding players to an auction pool (the chosen category is also written to the season record, so the tag stays in sync). Only an active category can be newly assigned.
+- **Base price.** When a player enters an auction pool the base price is: the explicit price typed in the dialog, else the player's category price, else the role-based price in the auction rules (`rules.categoryBasePrices`), else `rules.minBasePrice`. A price below the auction's minimum is skipped with a reason.
+- **Snapshot.** The price and the category name are copied onto `auctionPlayers` (`basePrice`, `priceCategoryId`, `priceCategoryName`). Editing or deactivating a category later never changes players already in a pool, so a running or finished auction cannot change under its bidders.
+- **Not the same as the role group.** `auctionPlayers.category` / `rules.categoryLimits` still mean the playing-role group (batsman, bowler, ...) and are unchanged. Price categories are an independent, admin-defined tag.
+- **Migration.** None needed: all new fields are optional. Existing players are untagged and keep their current base prices.

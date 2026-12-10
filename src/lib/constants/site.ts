@@ -13,10 +13,11 @@ export const SITE = {
 
 export const PUBLIC_NAV = [
   { href: "/", label: "Home" },
-  { href: "/matches", label: "Matches" },
+  { href: "/matches", label: "Fixtures" },
   { href: "/live", label: "Live Score" },
   { href: "/teams", label: "Teams" },
   { href: "/players", label: "Players" },
+  { href: "/stats", label: "Stats" },
   { href: "/auction", label: "Auction" },
   { href: "/videos", label: "Videos" },
   { href: "/news", label: "News" },

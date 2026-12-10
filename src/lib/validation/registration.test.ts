@@ -98,3 +98,17 @@ describe("admin schemas", () => {
     expect(applicationListQuerySchema.safeParse({ from: "yesterday" }).success).toBe(false);
   });
 });
+
+describe("Bengali input", () => {
+  it("accepts a mobile number typed with Bengali digits and stores it as 0-9", () => {
+    const r = registrationFormSchema.safeParse({ ...valid, phoneNumber: "০১৭১২৩৪৫৬৭৮" });
+    expect(r.success && r.data.phoneNumber).toBe("01712345678");
+    expect(trackSchema.safeParse({ reference: "GPL-2026-ABCD2345", phoneNumber: "+৮৮০১৭১২৩৪৫৬৭৮" }).success).toBe(true);
+  });
+  it("accepts a Bengali name, village and address", () => {
+    const r = registrationFormSchema.safeParse({ ...valid, fullName: "মোঃ রহিম উদ্দিন", village: "গোবিন্দপুর", address: "ওয়ার্ড ৩, গোবিন্দপুর" });
+    expect(r.success).toBe(true);
+  });
+  it("still rejects a bad number", () => expect(registrationFormSchema.safeParse({ ...valid, phoneNumber: "০১২৩" }).success).toBe(false));
+});
+

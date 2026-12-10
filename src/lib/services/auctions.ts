@@ -1,3 +1,5 @@
+import { playerCategoryRef, toPlayerCategory } from "@/lib/repositories/player-categories";
+import type { PlayerCategory } from "@/types/player-category";
 import "server-only";
 import { auctionPlayerId, auctionTeamId, canMove, isFinished, isSetupOpen, moveStats, emptyStats, poolIneligibility, readinessIssues, remainingOf, validateRules } from "@/domain/auction-rules";
 import { seasonPlayerId, seasonTeamId, slugify } from "@/domain/ids";
@@ -201,12 +203,21 @@ export async function addPoolPlayers(actor: AdminUser, id: string, input: AddPla
       tx.getAll(...ids.map((p) => auctionPlayerRef(auctionPlayerId(id, p)))),
     ]);
     const sps = spSnaps.map(toSeasonPlayer);
+    // Price categories: the one chosen in the dialog (applied to everyone) and each player's own season tag. All reads happen before any write.
+    const catIds = [...new Set([input.priceCategoryId, ...sps.map((s) => s?.categoryId)].filter((c): c is string => Boolean(c)))];
+    const cats = new Map<string, PlayerCategory>();
+    if (catIds.length) (await tx.getAll(...catIds.map(playerCategoryRef))).forEach((s) => { const c = toPlayerCategory(s); if (c) cats.set(c.id, c); });
+    if (input.priceCategoryId) {
+      const chosen = cats.get(input.priceCategoryId);
+      if (!chosen) throw new HttpError(400, "That player category does not exist.");
+      if (chosen.status !== "active") throw new HttpError(409, "That player category is inactive.");
+    }
     const otherIds = [...new Set(sps.filter((s) => s && s.auctionStatus === "in_pool" && s.auctionId && s.auctionId !== id).map((s) => s!.auctionId as string))];
     const others = new Map<string, Auction | null>();
     if (otherIds.length) (await tx.getAll(...otherIds.map(auctionRef))).forEach((s, i) => others.set(otherIds[i]!, toAuction(s)));
 
     const added: string[] = [], skipped: AddPlayersResult["skipped"] = [];
-    const plans: { pid: string; player: NonNullable<ReturnType<typeof toPlayer>>; enrolled: boolean; category: Auction["rules"]["allowedCategories"][number]; basePrice: number }[] = [];
+    const plans: { pid: string; player: NonNullable<ReturnType<typeof toPlayer>>; enrolled: boolean; category: Auction["rules"]["allowedCategories"][number]; basePrice: number; pc: PlayerCategory | null }[] = [];
     ids.forEach((pid, i) => {
       const sp = sps[i] ?? null, player = toPlayer(pSnaps[i]!);
       if (!player) { skipped.push({ playerId: pid, reason: "Player not found." }); return; }
@@ -217,27 +228,30 @@ export async function addPoolPlayers(actor: AdminUser, id: string, input: AddPla
         auctionStatus: sp?.auctionStatus ?? "not_listed", playerStatus: player.status, alreadyInThisPool: apSnaps[i]!.exists,
         inOtherActiveAuction: Boolean(sp && sp.auctionStatus === "in_pool" && sp.auctionId && sp.auctionId !== id && other && !isFinished(other.status)), category,
       }, a.rules);
-      const basePrice = input.basePrice ?? a.rules.categoryBasePrices[category] ?? a.rules.minBasePrice;
+      const catId = input.priceCategoryId ?? sp?.categoryId ?? null;
+      const pc = catId ? cats.get(catId) ?? null : null;
+      // Base price: an explicit price, else the player's price category, else the role-based price in the auction rules, else the minimum.
+      const basePrice = input.basePrice ?? pc?.basePrice ?? a.rules.categoryBasePrices[category] ?? a.rules.minBasePrice;
       if (reason) { skipped.push({ playerId: pid, reason }); return; }
       if (basePrice < a.rules.minBasePrice) { skipped.push({ playerId: pid, reason: `Base price is below the minimum (${a.rules.minBasePrice}).` }); return; }
-      plans.push({ pid, player, enrolled: Boolean(sp), category, basePrice });
+      plans.push({ pid, player, enrolled: Boolean(sp), category, basePrice, pc });
     });
 
     let stats = a.stats;
     plans.forEach((p, n) => {
       tx.create(auctionPlayerRef(auctionPlayerId(id, p.pid)), {
         auctionId: id, seasonId: a.seasonId, playerId: p.pid, name: p.player.fullName, imageUrl: p.player.profileImageUrl, village: p.player.village, role: p.player.playingRole,
-        battingStyle: p.player.battingStyle, bowlingStyle: p.player.bowlingStyle, category: p.category, basePrice: p.basePrice, order: a.stats.total + n + 1, priority: false,
+        battingStyle: p.player.battingStyle, bowlingStyle: p.player.bowlingStyle, category: p.category, priceCategoryId: p.pc?.id ?? null, priceCategoryName: p.pc?.name ?? null, basePrice: p.basePrice, order: a.stats.total + n + 1, priority: false,
         status: "pending", round: 0, reentries: 0, soldToTeamId: null, soldPrice: null, soldSeq: null, bidCount: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
       });
       const spRef = seasonPlayerRef(seasonPlayerId(a.seasonId, p.pid));
       if (p.enrolled) {
-        tx.update(spRef, { auctionStatus: "in_pool", auctionId: id, updatedAt: serverTimestamp(), updatedBy: actor.uid });
+        tx.update(spRef, { auctionStatus: "in_pool", auctionId: id, ...(input.priceCategoryId ? { categoryId: input.priceCategoryId } : {}), updatedAt: serverTimestamp(), updatedBy: actor.uid });
       } else {
         // The administrator chose this player for the auction: that is the approval. The season record the squad needs is created here.
         tx.create(spRef, {
           seasonId: a.seasonId, playerId: p.pid, teamId: null, jerseyNumber: p.player.jerseyNumber, registrationStatus: "approved", participationStatus: "active",
-          auctionStatus: "in_pool", auctionId: id, createdAt: serverTimestamp(), createdBy: actor.uid, updatedAt: serverTimestamp(), updatedBy: actor.uid, schemaVersion: 1,
+          auctionStatus: "in_pool", auctionId: id, categoryId: p.pc?.id ?? null, createdAt: serverTimestamp(), createdBy: actor.uid, updatedAt: serverTimestamp(), updatedBy: actor.uid, schemaVersion: 1,
         });
         auditIn(tx, { actor: actorOf(actor), action: "player.season_enroll", targetType: "seasonPlayer", targetId: spRef.id, summary: `Enrolled ${p.player.fullName} in ${season.name} (added to the pool of "${a.name}")` });
       }
@@ -259,17 +273,30 @@ export async function updatePoolPlayer(actor: AdminUser, id: string, playerId: s
     const apId = auctionPlayerId(id, playerId);
     const ap = toAuctionPlayer(await tx.get(auctionPlayerRef(apId)));
     if (!ap) throw notFound("Pool player");
-    const structural = patch.category !== undefined || patch.basePrice !== undefined;
+    const structural = patch.category !== undefined || patch.basePrice !== undefined || patch.priceCategoryId !== undefined;
     if (structural && !isSetupOpen(a.status)) throw conflict("Category and base price are locked once the auction has started.");
     if (patch.category && !a.rules.allowedCategories.includes(patch.category)) throw new HttpError(400, "That category is not allowed in this auction.");
     if (patch.basePrice !== undefined && patch.basePrice < a.rules.minBasePrice) throw new HttpError(400, `The base price cannot be below ${a.rules.minBasePrice}.`);
     if (patch.status !== undefined) {
       if (!["pending", "withdrawn", "unavailable"].includes(ap.status)) throw conflict(`A ${ap.status.replace("_", " ")} player's availability cannot be changed.`);
     }
+    let pc: PlayerCategory | null = null;
+    if (patch.priceCategoryId) {
+      pc = toPlayerCategory(await tx.get(playerCategoryRef(patch.priceCategoryId)));
+      if (!pc) throw new HttpError(400, "That player category does not exist.");
+      if (pc.status !== "active" && pc.id !== ap.priceCategoryId) throw new HttpError(409, "That player category is inactive.");
+      if (patch.basePrice === undefined && pc.basePrice < a.rules.minBasePrice) throw new HttpError(400, `The ${pc.name} base price is below this auction's minimum (${a.rules.minBasePrice}).`);
+    }
     const spRef = seasonPlayerRef(seasonPlayerId(a.seasonId, playerId));
     const sp = patch.status !== undefined ? toSeasonPlayer(await tx.get(spRef)) : null;
     const next: Record<string, unknown> = {};
     for (const k of ["category", "basePrice", "order", "priority"] as const) if (patch[k] !== undefined) next[k] = patch[k];
+    if (patch.priceCategoryId !== undefined) {
+      next.priceCategoryId = pc?.id ?? null; next.priceCategoryName = pc?.name ?? null;
+      // Choosing a category also sets its base price, unless an explicit price was typed in the same edit.
+      if (pc && patch.basePrice === undefined) next.basePrice = pc.basePrice;
+      tx.update(spRef, { categoryId: pc?.id ?? null, updatedAt: serverTimestamp(), updatedBy: actor.uid });
+    }
     if (patch.status !== undefined && patch.status !== ap.status) {
       next.status = patch.status;
       tx.update(auctionRef(id), { stats: moveStats(a.stats, ap.status, patch.status), updatedAt: serverTimestamp() });
@@ -277,7 +304,7 @@ export async function updatePoolPlayer(actor: AdminUser, id: string, playerId: s
     }
     if (Object.keys(next).length) tx.update(auctionPlayerRef(apId), { ...next, updatedAt: serverTimestamp() });
     if (patch.notes !== undefined) tx.set(auctionNoteRef(apId), { auctionId: id, playerId, notes: patch.notes, updatedAt: serverTimestamp(), updatedBy: actor.uid }, { merge: true });
-    auditIn(tx, { actor: actorOf(actor), action: "auction.pool_update", targetType: "auction", targetId: id, summary: `Updated pool player ${ap.name}`, changes: diffChanges(ap as never, { ...ap, ...next } as never, ["category", "basePrice", "order", "priority", "status"]) });
+    auditIn(tx, { actor: actorOf(actor), action: "auction.pool_update", targetType: "auction", targetId: id, summary: `Updated pool player ${ap.name}`, changes: diffChanges(ap as never, { ...ap, ...next } as never, ["category", "priceCategoryName", "basePrice", "order", "priority", "status"]) });
   });
 }
 

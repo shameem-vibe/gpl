@@ -12,6 +12,7 @@ import { Field, firstIssue, useMutation } from "@/components/admin/league/form-k
 import { ImageUrlInput } from "@/components/shared/image-url-field";
 import { apiRequest } from "@/lib/client/api";
 import { TEAM_STATUS_LABELS } from "@/lib/constants/league";
+import { teamTheme } from "@/lib/utils/team-theme";
 import { createTeamSchema, updateTeamSchema } from "@/lib/validation/league";
 import { TEAM_STATUSES, type Team, type TeamStatus } from "@/types/league";
 
@@ -55,8 +56,11 @@ export function TeamFormDialog({ team }: { team?: Team }) {
             <Field id="t-short" label="Short name" hint="2 to 5 letters"><Input id="t-short" value={v.shortName} onChange={set("shortName")} maxLength={5} disabled={pending} required /></Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="t-c1" label="Primary colour"><Input id="t-c1" type="color" value={v.primaryColor} onChange={set("primaryColor")} disabled={pending} className="p-1" /></Field>
+            <Field id="t-c1" label="Theme colour" hint="Used as the team's card and highlight colour across the whole website."><Input id="t-c1" type="color" value={v.primaryColor} onChange={set("primaryColor")} disabled={pending} className="p-1" /></Field>
             <Field id="t-c2" label="Secondary colour"><Input id="t-c2" type="color" value={v.secondaryColor} onChange={set("secondaryColor")} disabled={pending} className="p-1" /></Field>
+          </div>
+          <div aria-label="Theme preview" className="flex items-center justify-between rounded-md border-2 px-4 py-3 text-lg font-medium" style={teamTheme(v.primaryColor).surface}>
+            <span>{v.name || "Team name"}</span><span className="text-sm opacity-80">{v.shortName || "SHT"} · preview</span>
           </div>
           <Field id="t-owner" label="Owner" hint="Default owner. Each season records its own owner when the team is registered."><Input id="t-owner" value={v.ownerName} onChange={set("ownerName")} disabled={pending} /></Field>
           <Field id="t-logo" label="Logo link (optional)" hint="A direct https link to a picture hosted elsewhere."><ImageUrlInput id="t-logo" label="team logo" value={v.logoUrl} onChange={(x) => setV((y) => ({ ...y, logoUrl: x }))} disabled={pending} /></Field>

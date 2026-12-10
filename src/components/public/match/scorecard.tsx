@@ -1,6 +1,7 @@
 import { chaseOf, dismissalText, economy, oversText, runRate, strikeRate, totalExtras, type InningsState } from "@/domain/scoring";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { BALLS_PER_OVER } from "@/domain/scoring/types";
+import { teamTheme } from "@/lib/utils/team-theme";
 
 type Names = Record<string, string>;
 const pn = (n: Names) => (id: string | null | undefined) => (id ? n[id] ?? id : "—");
@@ -13,16 +14,16 @@ export function BallBubble({ label }: { label: string }) {
   return <span className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 text-sm font-semibold tabular-nums ${tone}`}>{label === "0" ? "•" : label}</span>;
 }
 
-export function InningsScorecard({ innings, names, teamName, xi }: { innings: InningsState; names: Names; teamName: (id: string) => string; xi: string[] }) {
+export function InningsScorecard({ innings, names, teamName, xi, teamColors = {} }: { innings: InningsState; names: Names; teamName: (id: string) => string; xi: string[]; teamColors?: Record<string, string> }) {
   const n = pn(names);
   const batted = innings.battingOrder.map((id) => innings.batters[id]!).filter(Boolean);
   const yetToBat = xi.filter((id) => !innings.batters[id]);
   const chase = chaseOf(innings);
   return (
     <section aria-label={`${teamName(innings.battingTeamId)} innings`} className="rounded-lg border border-chalk/10 bg-pitch-800/40">
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-chalk/10 p-4">
+      <header className="flex flex-wrap items-baseline justify-between gap-2 rounded-t-lg p-4" style={teamTheme(teamColors[innings.battingTeamId]).surface}>
         <h3 className="text-2xl">{teamName(innings.battingTeamId)}{innings.isSuperOver ? " (super over)" : ""}</h3>
-        <p className="font-display text-3xl tabular-nums text-gold">{innings.runs}/{innings.wickets} <span className="text-lg text-chalk-dim">({oversText(innings.legalBalls)} ov)</span></p>
+        <p className="font-display text-3xl tabular-nums">{innings.runs}/{innings.wickets} <span className="text-lg opacity-80">({oversText(innings.legalBalls)} ov)</span></p>
       </header>
       <div className="p-2 sm:p-4">
         <Table>

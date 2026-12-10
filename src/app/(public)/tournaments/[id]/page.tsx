@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TeamLogo } from "@/components/public/teams-players";
+import { teamTheme } from "@/lib/utils/team-theme";
 import { PageHeader } from "@/components/shared/page-header";
 import { Section } from "@/components/shared/section";
 import { MatchCard } from "@/components/public/match/match-card";
@@ -56,7 +57,7 @@ export default async function TournamentPage({ params }: Props) {
       </Section>
       <Section title="Participating teams" className="pt-0">
         {teams.length === 0 ? <p className="text-chalk-mute">Teams have not been confirmed yet.</p> : (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{teams.map((tm) => <li key={tm.id}><Link href={`/teams/${tm.id}`} className="flex items-center gap-4 rounded-lg border border-chalk/10 bg-pitch-800/50 p-4 hover:border-gold/50"><TeamLogo team={tm} /><span className="text-xl font-medium">{tm.name}</span></Link></li>)}</ul>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{teams.map((tm) => <li key={tm.id}><Link href={`/teams/${tm.id}`} style={teamTheme(tm.primaryColor).surface} className="flex items-center gap-4 rounded-lg border-2 p-4 transition hover:brightness-110"><TeamLogo team={tm} ring={teamTheme(tm.primaryColor).fg} /><span className="text-xl font-medium">{tm.name}</span></Link></li>)}</ul>
         )}
       </Section>
     </>

@@ -16,6 +16,8 @@ const config: Config = {
       fontFamily: {
         display: ["var(--font-display)", "Impact", "sans-serif"],
         sans: ["var(--font-sans)", "var(--font-bn)", "system-ui", "sans-serif"],
+        /** Hind Siliguri (loaded in the root layout) for Bengali text. */
+        bn: ["var(--font-bn)", "Noto Sans Bengali", "system-ui", "sans-serif"],
       },
       keyframes: {
         pulseDot: { "0%,100%": { opacity: "1", transform: "scale(1)" }, "50%": { opacity: ".4", transform: "scale(.8)" } },

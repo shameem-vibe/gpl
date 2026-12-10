@@ -61,6 +61,10 @@ service cloud.firestore {
 
     match /teams/{tid}     { allow read: if true; allow write: if false; }
 
+    // Player price categories (A/B/C, Gold/Platinum) are read and written only by the server (Admin SDK). Public pages receive
+    // the category NAME inside the sanitised auction data, never the collection itself.
+    match /playerCategories/{cid} { allow read, write: if false; }
+
     // Public player doc holds ONLY safe fields (name, role, village, photo, bio). Personal data (phone, email, address,
     // date of birth) lives in players/{pid}/private/profile, which is unlisted -> denied for everyone.
     match /players/{pid}   { allow read: if isPublicPlayer() || isStaff(); allow write: if false; }

@@ -1,4 +1,4 @@
-import { CalendarDays, Cog, Film, Gavel, Handshake, LayoutDashboard, Newspaper, Radio, ScrollText, Shield, Swords, Trophy, UserCheck, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { CalendarDays, Cog, Film, Gavel, Handshake, LayoutDashboard, Newspaper, Radio, ScrollText, Shield, Swords, Tags, Trophy, UserCheck, Users, UsersRound, type LucideIcon } from "lucide-react";
 import type { Permission } from "@/domain/permissions";
 
 export interface AdminNavItem { slug: string; href: string; label: string; icon: LucideIcon; permission: Permission; description: string; phase: string }
@@ -12,6 +12,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { slug: "players", href: "/admin/players", label: "Players", icon: Users, permission: "league:read", description: "Player profiles.", phase: "Phase 3" },
   { slug: "registrations", href: "/admin/registrations", label: "Registrations", icon: UserCheck, permission: "registrations:review", description: "Review player applications and approve them into a season.", phase: "Phase 4" },
   { slug: "auctions", href: "/admin/auctions", label: "Auctions", icon: Gavel, permission: "auction:read", description: "Set up and run the player auction.", phase: "Phase 6" },
+  { slug: "categories", href: "/admin/categories", label: "Player Categories", icon: Tags, permission: "auction:read", description: "Price categories (A, B, C or Gold, Platinum) and their base prices.", phase: "Phase 6" },
   { slug: "news", href: "/admin/news", label: "News", icon: Newspaper, permission: "content:manage", description: "Announcements for fans.", phase: "Phase 5" },
   { slug: "videos", href: "/admin/videos", label: "Videos", icon: Film, permission: "content:manage", description: "Highlights and replays.", phase: "Phase 5" },
   { slug: "streams", href: "/admin/streams", label: "Live Streaming", icon: Radio, permission: "streams:manage", description: "YouTube stream links.", phase: "Phase 5" },

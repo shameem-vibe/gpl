@@ -35,6 +35,8 @@ export const paths = {
   auctionNotes: "auctionNotes",
   tournaments: "tournaments",
   teams: "teams",
+  /** Price categories (A/B/C, Gold/Platinum...) with a base price. Server-only: the API and server pages read them with the Admin SDK. */
+  playerCategories: "playerCategories",
   players: "players",
   /** players/{pid}/private/profile: phone, email, address, date of birth. Server-only. */
   playerPrivate: (pid: string) => `players/${pid}/private`,

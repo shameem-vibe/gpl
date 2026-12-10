@@ -16,7 +16,9 @@ import { requirePagePermission } from "@/lib/auth/guard";
 import { PLAYING_ROLE_LABELS, REGISTRATION_STATUS_LABELS } from "@/lib/constants/league";
 import { getAllChunked } from "@/lib/repositories/shared";
 import { getPlayersByIds, listPlayers, listSeasonPlayers, seasonPlayerRef } from "@/lib/repositories/players";
+import { listPlayerCategories } from "@/lib/repositories/player-categories";
 import { getSeason } from "@/lib/repositories/seasons";
+import { CategoryBadge } from "@/components/shared/category-badge";
 import { getTeamsByIds, listSeasonTeams } from "@/lib/repositories/teams";
 import { idSchema } from "@/lib/validation/league";
 import { REGISTRATION_STATUSES, type RegistrationStatus } from "@/types/league";
@@ -42,9 +44,10 @@ export default async function SeasonPlayersPage({ params, searchParams }: {
     const season = await getSeason(sid.data);
     if (!season) return { found: false as const };
     const unlocked = !isSeasonStructureLocked(season.status);
-    const [page, seasonTeams] = await Promise.all([
+    const [page, seasonTeams, categories] = await Promise.all([
       listSeasonPlayers({ seasonId: season.id, teamId: team, registrationStatus: reg, after, limit: 25 }),
       listSeasonTeams(season.id),
+      listPlayerCategories(),
     ]);
     const players = new Map((await getPlayersByIds(page.items.map((i) => i.playerId))).map((x) => [x.id, x]));
     const teams = new Map((await getTeamsByIds(seasonTeams.map((t) => t.teamId))).map((t) => [t.id, t.name]));
@@ -54,11 +57,12 @@ export default async function SeasonPlayersPage({ params, searchParams }: {
       const snaps = await getAllChunked(found.map((f) => seasonPlayerRef(seasonPlayerId(season.id, f.id))));
       candidates = found.map((f, i) => ({ id: f.id, name: f.fullName, role: PLAYING_ROLE_LABELS[f.playingRole], enrolled: snaps[i]?.exists === true }));
     }
-    return { found: true as const, season, unlocked, page, seasonTeams, players, teams, candidates };
+    return { found: true as const, season, unlocked, page, seasonTeams, players, teams, candidates, categories };
   });
   if (data === null) return <div className="mx-auto max-w-5xl"><BackLink href={`/admin/seasons/${sid.data}`}>Season</BackLink><div className="mt-4"><LoadError /></div></div>;
   if (!data.found) notFound();
-  const { season, unlocked, page, seasonTeams, players, teams, candidates } = data;
+  const { season, unlocked, page, seasonTeams, players, teams, candidates, categories } = data;
+  const catById = new Map(categories.map((c) => [c.id, c]));
   const next = page.nextCursor ? `?${new URLSearchParams({ ...(sp.team ? { team: sp.team } : {}), ...(reg ? { reg } : {}), after: page.nextCursor })}` : null;
 
   return (
@@ -90,7 +94,7 @@ export default async function SeasonPlayersPage({ params, searchParams }: {
       <Card className="mt-6">
         {page.items.length === 0 ? <p className="p-8 text-center text-chalk-mute">No players match.</p> : (
           <Table>
-            <THead><tr><TH>Player</TH><TH>Team</TH><TH>Jersey</TH><TH>Registration</TH><TH className="hidden md:table-cell">Participation</TH>{canManage && unlocked ? <TH><span className="sr-only">Actions</span></TH> : null}</tr></THead>
+            <THead><tr><TH>Player</TH><TH>Team</TH><TH>Jersey</TH><TH className="hidden sm:table-cell">Category</TH><TH>Registration</TH><TH className="hidden md:table-cell">Participation</TH>{canManage && unlocked ? <TH><span className="sr-only">Actions</span></TH> : null}</tr></THead>
             <TBody>
               {page.items.map((s) => {
                 const pl = players.get(s.playerId);
@@ -99,9 +103,10 @@ export default async function SeasonPlayersPage({ params, searchParams }: {
                     <TD><Link href={`/admin/players/${s.playerId}`} className="font-medium hover:text-gold">{pl?.fullName ?? s.playerId}</Link>{pl && pl.status !== "active" ? <span className="ml-2"><PlayerStatusBadge status={pl.status} /></span> : null}</TD>
                     <TD className="text-chalk-mute">{s.teamId ? teams.get(s.teamId) ?? s.teamId : "—"}</TD>
                     <TD className="tabular-nums">{s.jerseyNumber ?? "—"}</TD>
+                    <TD className="hidden sm:table-cell">{s.categoryId && catById.get(s.categoryId) ? <CategoryBadge name={catById.get(s.categoryId)!.name} color={catById.get(s.categoryId)!.color} /> : <span className="text-chalk-mute">—</span>}</TD>
                     <TD><RegistrationBadge status={s.registrationStatus} /></TD>
                     <TD className="hidden md:table-cell"><ParticipationBadge status={s.participationStatus} /></TD>
-                    {canManage && unlocked ? <TD className="text-right"><SeasonPlayerEditor seasonId={season.id} sp={s} /></TD> : null}
+                    {canManage && unlocked ? <TD className="text-right"><SeasonPlayerEditor seasonId={season.id} sp={s} categories={categories ?? []} /></TD> : null}
                   </TR>
                 );
               })}

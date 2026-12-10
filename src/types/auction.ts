@@ -51,6 +51,8 @@ export interface AuctionTeamRef { teamId: string; name: string; shortName: strin
 export interface LotPlayer {
   playerId: string; name: string; imageUrl: string | null; village: string; role: PlayingRole; category: AuctionCategory;
   battingStyle: string; bowlingStyle: string; basePrice: number;
+  /** Price category name ("A", "Gold"...) when the player has one. Absent on older lots. */
+  priceCategoryName?: string | null;
 }
 export interface RecentBid { teamId: string; amount: number }
 
@@ -120,6 +122,9 @@ export interface AuctionPlayer {
   name: string; imageUrl: string | null; village: string; role: PlayingRole;
   battingStyle: string; bowlingStyle: string;
   category: AuctionCategory;
+  /** Admin-defined price category the base price came from (copied, so later edits never change a pooled player). */
+  priceCategoryId?: string | null;
+  priceCategoryName?: string | null;
   basePrice: number;
   order: number;
   priority: boolean;
@@ -157,7 +162,7 @@ export interface AuctionEvent {
 
 /** What the public sees. A strict whitelist of the admin types: no uids, no notes, no bidder identity. */
 export interface PublicAuctionPlayer {
-  id: string; playerId: string; name: string; imageUrl: string | null; role: PlayingRole; category: AuctionCategory; basePrice: number;
+  id: string; playerId: string; name: string; imageUrl: string | null; role: PlayingRole; category: AuctionCategory; basePrice: number; priceCategoryName?: string | null;
   status: LotStatus; soldToTeamId: string | null; soldPrice: number | null; soldSeq: number | null; bidCount: number;
 }
 export interface PublicAuctionTeam {

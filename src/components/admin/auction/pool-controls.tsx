@@ -1,4 +1,5 @@
 "use client";
+import type { PlayerCategory } from "@/types/player-category";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -16,7 +17,7 @@ import { AUCTION_CATEGORIES, type AuctionCategory, type LotStatus } from "@/type
 export interface CandidateRow { playerId: string; name: string; role: string; village: string; blockedReason: string | null; needsEnrolment: boolean }
 
 /** Pick from ALL active players (nobody registers for a particular auction). The list is fetched when the dialog opens. */
-export function AddPlayersButton({ auctionId, categories }: { auctionId: string; categories: AuctionCategory[] }) {
+export function AddPlayersButton({ auctionId, categories, priceCategories = [] }: { auctionId: string; categories: AuctionCategory[]; priceCategories?: PlayerCategory[] }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<CandidateRow[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -24,6 +25,7 @@ export function AddPlayersButton({ auctionId, categories }: { auctionId: string;
   const [showBlocked, setShowBlocked] = useState(true);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [category, setCategory] = useState("");
+  const [priceCategory, setPriceCategory] = useState("");
   const [price, setPrice] = useState("");
   const [skipped, setSkipped] = useState<{ playerId: string; reason: string }[]>([]);
   const { pending, error, setError, run } = useMutation();
@@ -42,6 +44,7 @@ export function AddPlayersButton({ auctionId, categories }: { auctionId: string;
     if (!ids.length) return setError("Choose at least one player.");
     const body: Record<string, unknown> = { playerIds: ids };
     if (category) body.category = category;
+    if (priceCategory) body.priceCategoryId = priceCategory;
     if (price.trim()) body.basePrice = Number(price);
     await run(() => apiRequest<{ added: string[]; skipped: { playerId: string; reason: string }[] }>("POST", `/api/admin/auctions/${auctionId}/players`, body), (r) => {
       const res = r as { added: string[]; skipped: { playerId: string; reason: string }[] };
@@ -75,8 +78,9 @@ export function AddPlayersButton({ auctionId, categories }: { auctionId: string;
             ))}
           </ul>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="ap-cat" label="Category" hint="Default: the player's own role."><Select id="ap-cat" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Player&apos;s role</option>{categories.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</Select></Field>
-            <Field id="ap-price" label="Base price (৳)" hint="Default: the category price."><Input id="ap-price" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
+            {priceCategories.length ? <Field id="ap-pcat" label="Price category" hint="Tags every chosen player with this category and uses its base price. Default: each player's own category, if they have one."><Select id="ap-pcat" value={priceCategory} onChange={(e) => setPriceCategory(e.target.value)}><option value="">Each player&apos;s own category</option>{priceCategories.filter((c) => c.status === "active").map((c) => <option key={c.id} value={c.id}>{c.name} · ৳{c.basePrice.toLocaleString("en-IN")}</option>)}</Select></Field> : null}
+            <Field id="ap-cat" label="Role group" hint="Default: the player's own role. Used for the auction's role limits."><Select id="ap-cat" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Player&apos;s role</option>{categories.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</Select></Field>
+            <Field id="ap-price" label="Base price (৳)" hint="Default: the price category, else the role price. Leave empty to use it."><Input id="ap-price" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
           </div>
           {skipped.length ? <Alert variant="info"><p className="font-medium">Some players were not added:</p><ul className="mt-1 list-disc pl-5">{skipped.map((s) => <li key={s.playerId}>{rows?.find((c) => c.playerId === s.playerId)?.name ?? s.playerId}: {s.reason}</li>)}</ul></Alert> : null}
           {error ? <Alert variant="error">{error}</Alert> : null}
@@ -87,12 +91,12 @@ export function AddPlayersButton({ auctionId, categories }: { auctionId: string;
   );
 }
 
-export function PoolRowActions({ auctionId, p, setupOpen, running }: {
-  auctionId: string; running: boolean; setupOpen: boolean;
-  p: { playerId: string; name: string; category: AuctionCategory; basePrice: number; order: number; priority: boolean; status: LotStatus; notes: string };
+export function PoolRowActions({ auctionId, p, setupOpen, running, priceCategories = [] }: {
+  auctionId: string; running: boolean; setupOpen: boolean; priceCategories?: PlayerCategory[];
+  p: { playerId: string; name: string; category: AuctionCategory; priceCategoryId?: string | null; basePrice: number; order: number; priority: boolean; status: LotStatus; notes: string };
 }) {
   const [dlg, setDlg] = useState<"edit" | "remove" | null>(null);
-  const [v, setV] = useState({ category: p.category, basePrice: String(p.basePrice), order: String(p.order), priority: p.priority, notes: p.notes });
+  const [v, setV] = useState({ category: p.category, priceCategoryId: p.priceCategoryId ?? "", basePrice: String(p.basePrice), order: String(p.order), priority: p.priority, notes: p.notes });
   const { pending, error, setError, run } = useMutation();
   const url = `/api/admin/auctions/${auctionId}/players/${p.playerId}`;
   const editable = setupOpen || running;
@@ -100,7 +104,13 @@ export function PoolRowActions({ auctionId, p, setupOpen, running }: {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const body: Record<string, unknown> = { order: Number(v.order), priority: v.priority, notes: v.notes };
-    if (setupOpen) { body.category = v.category; body.basePrice = Number(v.basePrice); }
+    if (setupOpen) {
+      body.category = v.category;
+      const catChanged = v.priceCategoryId !== (p.priceCategoryId ?? "");
+      if (catChanged) body.priceCategoryId = v.priceCategoryId || null;
+      // Picking a price category sets its base price on the server, unless a different price was typed here as well.
+      if (!catChanged || Number(v.basePrice) !== p.basePrice) body.basePrice = Number(v.basePrice);
+    }
     const parsed = updatePoolPlayerSchema.safeParse(body);
     if (!parsed.success) return setError(firstIssue(parsed));
     await run(() => apiRequest("PATCH", url, parsed.data), () => setDlg(null));
@@ -110,13 +120,14 @@ export function PoolRowActions({ auctionId, p, setupOpen, running }: {
     <div className="flex justify-end gap-1.5">
       {avail && p.status === "pending" ? <><Button size="sm" variant="outline" disabled={pending} onClick={() => changeStatus("withdrawn")}>Withdraw</Button><Button size="sm" variant="outline" disabled={pending} onClick={() => changeStatus("unavailable")}>Unavailable</Button></> : null}
       {avail && p.status !== "pending" ? <Button size="sm" variant="outline" disabled={pending} onClick={() => changeStatus("pending")}>Restore</Button> : null}
-      {editable ? <Button size="sm" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => { setError(null); setV({ category: p.category, basePrice: String(p.basePrice), order: String(p.order), priority: p.priority, notes: p.notes }); setDlg("edit"); }}><Pencil className="h-4 w-4" aria-hidden /></Button> : null}
+      {editable ? <Button size="sm" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => { setError(null); setV({ category: p.category, priceCategoryId: p.priceCategoryId ?? "", basePrice: String(p.basePrice), order: String(p.order), priority: p.priority, notes: p.notes }); setDlg("edit"); }}><Pencil className="h-4 w-4" aria-hidden /></Button> : null}
       {setupOpen ? <Button size="sm" variant="ghost" aria-label={`Remove ${p.name}`} onClick={() => { setError(null); setDlg("remove"); }}><Trash2 className="h-4 w-4" aria-hidden /></Button> : null}
       <Dialog open={dlg === "edit"} onOpenChange={(o) => !o && setDlg(null)}>
         <DialogContent title={p.name} description={setupOpen ? "Pool settings for this auction." : "Category and base price are locked while the auction is running."}>
           <form onSubmit={save} className="space-y-4" noValidate>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field id="e-cat" label="Category"><Select id="e-cat" value={v.category} onChange={(e) => setV((x) => ({ ...x, category: e.target.value as AuctionCategory }))} disabled={!setupOpen || pending}>{AUCTION_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</Select></Field>
+              {priceCategories.length || p.priceCategoryId ? <Field id="e-pcat" label="Price category" hint="Choosing one sets the base price to the category's price." className="sm:col-span-2"><Select id="e-pcat" value={v.priceCategoryId} onChange={(e) => { const c = priceCategories.find((k) => k.id === e.target.value); setV((x) => ({ ...x, priceCategoryId: e.target.value, ...(c ? { basePrice: String(c.basePrice) } : {}) })); }} disabled={!setupOpen || pending}><option value="">No price category</option>{priceCategories.filter((c) => c.status === "active" || c.id === p.priceCategoryId).map((c) => <option key={c.id} value={c.id}>{c.name} · ৳{c.basePrice.toLocaleString("en-IN")}</option>)}</Select></Field> : null}
+              <Field id="e-cat" label="Role group"><Select id="e-cat" value={v.category} onChange={(e) => setV((x) => ({ ...x, category: e.target.value as AuctionCategory }))} disabled={!setupOpen || pending}>{AUCTION_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</Select></Field>
               <Field id="e-base" label="Base price (৳)"><Input id="e-base" inputMode="numeric" value={v.basePrice} onChange={(e) => setV((x) => ({ ...x, basePrice: e.target.value }))} disabled={!setupOpen || pending} /></Field>
               <Field id="e-order" label="Order" hint="Lower numbers come up first."><Input id="e-order" inputMode="numeric" value={v.order} onChange={(e) => setV((x) => ({ ...x, order: e.target.value }))} disabled={pending} /></Field>
               <label className="flex items-center gap-2 pt-7 text-sm"><input type="checkbox" className="h-4 w-4 accent-gold" checked={v.priority} onChange={(e) => setV((x) => ({ ...x, priority: e.target.checked }))} />Priority player</label>

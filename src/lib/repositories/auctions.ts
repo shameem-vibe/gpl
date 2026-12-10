@@ -93,6 +93,7 @@ export function toAuctionPlayer(d: DocumentSnapshot<DocumentData>): AuctionPlaye
   return {
     id: d.id, auctionId: str(x.auctionId), seasonId: str(x.seasonId), playerId: str(x.playerId), name: str(x.name), imageUrl: strOrNull(x.imageUrl), village: str(x.village),
     role: oneOf(PLAYING_ROLES, x.role, "batsman"), battingStyle: str(x.battingStyle), bowlingStyle: str(x.bowlingStyle), category: category(x.category),
+    priceCategoryId: strOrNull(x.priceCategoryId), priceCategoryName: strOrNull(x.priceCategoryName),
     basePrice: int(x.basePrice), order: int(x.order), priority: bool(x.priority), status: oneOf(LOT_STATUSES, x.status, "pending"), round: int(x.round), reentries: int(x.reentries),
     soldToTeamId: strOrNull(x.soldToTeamId), soldPrice: intOrNull(x.soldPrice), soldSeq: intOrNull(x.soldSeq), bidCount: int(x.bidCount),
     createdAt: iso(x.createdAt), updatedAt: iso(x.updatedAt),

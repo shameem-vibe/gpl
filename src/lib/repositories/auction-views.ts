@@ -74,7 +74,7 @@ export async function getAuctionExport(id: string, kind: "results" | "teams" | "
 
 // ---------- public ----------
 const publicPlayer = (p: AuctionPlayer): PublicAuctionPlayer => ({
-  id: p.id, playerId: p.playerId, name: p.name, imageUrl: p.imageUrl, role: p.role, category: p.category, basePrice: p.basePrice, status: p.status,
+  id: p.id, playerId: p.playerId, name: p.name, imageUrl: p.imageUrl, role: p.role, category: p.category, basePrice: p.basePrice, priceCategoryName: p.priceCategoryName ?? null, status: p.status,
   soldToTeamId: p.soldToTeamId, soldPrice: p.soldPrice, soldSeq: p.soldSeq, bidCount: p.bidCount,
 });
 

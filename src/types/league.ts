@@ -195,6 +195,8 @@ export interface SeasonPlayer {
   auctionStatus: AuctionStatus;
   /** Phase 6: the auction this player is pooled in / was sold in. Absent on older records (= null). */
   auctionId?: string | null;
+  /** Price category tag for this season (`playerCategories/{id}`). Absent on older records (= untagged). */
+  categoryId?: string | null;
   createdAt: string | null;
   updatedAt: string | null;
 }

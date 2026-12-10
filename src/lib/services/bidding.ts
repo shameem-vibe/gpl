@@ -69,7 +69,7 @@ export async function controlAuction(actor: AdminUser, id: string, action: "star
 // ---------- lots ----------
 const lotPlayerOf = (p: AuctionPlayer): LotPlayer => ({
   playerId: p.playerId, name: p.name, imageUrl: p.imageUrl, village: p.village, role: p.role, category: p.category,
-  battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, basePrice: p.basePrice,
+  battingStyle: p.battingStyle, bowlingStyle: p.bowlingStyle, basePrice: p.basePrice, priceCategoryName: p.priceCategoryName ?? null,
 });
 
 /** Puts a pending player on the block (shown to everyone, bidding not yet open). */

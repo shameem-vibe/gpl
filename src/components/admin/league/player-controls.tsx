@@ -1,4 +1,5 @@
 "use client";
+import type { PlayerCategory } from "@/types/player-category";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -102,12 +103,15 @@ export function EnrollButton({ seasonId, playerId }: { seasonId: string; playerI
   );
 }
 
-export function SeasonPlayerEditor({ seasonId, sp }: { seasonId: string; sp: SeasonPlayer }) {
+export function SeasonPlayerEditor({ seasonId, sp, categories = [] }: { seasonId: string; sp: SeasonPlayer; categories?: PlayerCategory[] }) {
   const [open, setOpen] = useState(false);
   const [reg, setReg] = useState(sp.registrationStatus);
   const [part, setPart] = useState(sp.participationStatus);
   const [jersey, setJersey] = useState(sp.jerseyNumber === null ? "" : String(sp.jerseyNumber));
+  const [categoryId, setCategoryId] = useState(sp.categoryId ?? "");
   const { pending, error, setError, run } = useMutation();
+  // Active categories can be assigned; the one the player already has stays selectable even if it was deactivated since.
+  const choices = categories.filter((c) => c.status === "active" || c.id === sp.categoryId);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -115,6 +119,7 @@ export function SeasonPlayerEditor({ seasonId, sp }: { seasonId: string; sp: Sea
       ...(reg !== sp.registrationStatus ? { registrationStatus: reg } : {}),
       ...(part !== sp.participationStatus ? { participationStatus: part } : {}),
       ...(numOrNull(jersey) !== sp.jerseyNumber ? { jerseyNumber: numOrNull(jersey) } : {}),
+      ...((categoryId || null) !== (sp.categoryId ?? null) ? { categoryId: categoryId || null } : {}),
     };
     const parsed = updateSeasonPlayerSchema.safeParse(changed);
     if (!parsed.success) return setError(Object.keys(changed).length ? firstIssue(parsed) : "Nothing changed.");
@@ -128,6 +133,7 @@ export function SeasonPlayerEditor({ seasonId, sp }: { seasonId: string; sp: Sea
           <Field id="sp-reg" label="Registration"><Select id="sp-reg" value={reg} onChange={(e) => setReg(e.target.value as typeof reg)} disabled={pending}>{REGISTRATION_STATUSES.map((s) => <option key={s} value={s}>{REGISTRATION_STATUS_LABELS[s]}</option>)}</Select></Field>
           <Field id="sp-part" label="Participation"><Select id="sp-part" value={part} onChange={(e) => setPart(e.target.value as typeof part)} disabled={pending}>{PARTICIPATION_STATUSES.map((s) => <option key={s} value={s}>{PARTICIPATION_STATUS_LABELS[s]}</option>)}</Select></Field>
           <Field id="sp-jersey" label="Jersey number this season"><Input id="sp-jersey" type="number" min={0} max={99} value={jersey} onChange={(e) => setJersey(e.target.value)} disabled={pending} /></Field>
+          <Field id="sp-cat" label="Price category" hint="Sets the player's base price when they are added to an auction. Manage categories under Player Categories."><Select id="sp-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} disabled={pending}><option value="">No category</option>{choices.map((c) => <option key={c.id} value={c.id}>{c.name} · ৳{c.basePrice.toLocaleString("en-IN")}{c.status === "inactive" ? " (inactive)" : ""}</option>)}</Select></Field>
           {error ? <Alert variant="error">{error}</Alert> : null}
           <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={pending}>Cancel</Button><Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</Button></div>
         </form>
