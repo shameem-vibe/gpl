@@ -10,9 +10,10 @@ const styles = {
 export function Alert({ variant = "info", className, children }: { variant?: keyof typeof styles; className?: string; children: React.ReactNode }) {
   const { box, Icon, role } = styles[variant];
   return (
-    <p role={role} className={cn("flex gap-2 rounded-md p-3 text-sm", box, className)}>
+    // A div, not a p: alerts hold paragraphs and lists, which are invalid inside a <p> (and cause hydration errors).
+    <div role={role} className={cn("flex gap-2 rounded-md p-3 text-sm", box, className)}>
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-      <span className="min-w-0 break-words">{children}</span>
-    </p>
+      <div className="min-w-0 break-words">{children}</div>
+    </div>
   );
 }
