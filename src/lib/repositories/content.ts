@@ -11,6 +11,10 @@ import {
 export const contentCol = (kind: ContentKind) => adminDb().collection(CONTENT_CONFIG[kind].collection);
 export const contentRef = (kind: ContentKind, id: string) => contentCol(kind).doc(id);
 
+/** Only our own card route is accepted, so a bad stored value can never become an arbitrary image address. */
+const CARD_PATH = /^\/api\/match-card\/[A-Za-z0-9_-]{1,100}(\?v=\d{1,16})?$/;
+const safeCardPath = (v: unknown): string | null => (typeof v === "string" && CARD_PATH.test(v) ? v : null);
+
 const status = (v: unknown) => oneOf(CONTENT_STATUSES, v, "draft");
 
 export function toNews(d: DocumentSnapshot<DocumentData>): NewsArticle | null {
@@ -18,7 +22,7 @@ export function toNews(d: DocumentSnapshot<DocumentData>): NewsArticle | null {
   if (!d.exists || !x) return null;
   return {
     id: d.id, title: str(x.title), excerpt: str(x.excerpt), body: str(x.body), category: oneOf(NEWS_CATEGORIES, x.category, "general"),
-    coverImageUrl: strOrNull(x.coverImageUrl), status: status(x.status), publishedAt: iso(x.publishedAt), createdAt: iso(x.createdAt), updatedAt: iso(x.updatedAt),
+    coverImageUrl: strOrNull(x.coverImageUrl), cardImageUrl: safeCardPath(x.cardImageUrl), matchId: strOrNull(x.matchId), status: status(x.status), publishedAt: iso(x.publishedAt), createdAt: iso(x.createdAt), updatedAt: iso(x.updatedAt),
   };
 }
 export function toVideo(d: DocumentSnapshot<DocumentData>): VideoEntry | null {

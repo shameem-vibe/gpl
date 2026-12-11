@@ -20,6 +20,10 @@ export interface NewsArticle {
   body: string;
   category: NewsCategory;
   coverImageUrl: string | null;
+  /** Same-origin path of a generated post-match image (`/api/match-card/{matchId}?v=...`). Never a free-form URL. */
+  cardImageUrl?: string | null;
+  /** The match this report is about (set for articles created from a finished match). */
+  matchId?: string | null;
   status: ContentStatus;
   publishedAt: string | null;
   createdAt: string | null;

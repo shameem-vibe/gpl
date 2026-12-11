@@ -65,6 +65,9 @@ service cloud.firestore {
     // the category NAME inside the sanitised auction data, never the collection itself.
     match /playerCategories/{cid} { allow read, write: if false; }
 
+    // Post-match images are stored as bytes and served by /api/match-card/[id]; clients never read them directly.
+    match /matchCards/{mid} { allow read, write: if false; }
+
     // Public player doc holds ONLY safe fields (name, role, village, photo, bio). Personal data (phone, email, address,
     // date of birth) lives in players/{pid}/private/profile, which is unlisted -> denied for everyone.
     match /players/{pid}   { allow read: if isPublicPlayer() || isStaff(); allow write: if false; }

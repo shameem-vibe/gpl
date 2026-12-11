@@ -23,7 +23,7 @@ function assertNoUndefined(v: unknown, path = ""): void {
   }
   if (Array.isArray(v)) v.forEach((x, i) => assertNoUndefined(x, `${path}[${i}]`));
 }
-const clone = <T,>(v: T): T => (v instanceof FakeTimestamp ? v : Array.isArray(v) ? (v.map(clone) as T) : v && typeof v === "object" ? (Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) as T) : v);
+const clone = <T,>(v: T): T => (v instanceof FakeTimestamp || v instanceof Uint8Array ? v : Array.isArray(v) ? (v.map(clone) as T) : v && typeof v === "object" ? (Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) as T) : v);
 
 export class FakeSnap {
   constructor(public ref: FakeDocRef, private readonly raw: Data | undefined) {}

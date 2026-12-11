@@ -5,16 +5,22 @@ import { AccessDenied } from "@/components/admin/access-denied";
 import { BackLink, DefList, LoadError, load, PageTitle } from "@/components/admin/league/page-kit";
 import { FinalizeButtons, LineupEditor, MatchEditDialog, ReasonButton, StartMatchButton, TossForm } from "@/components/admin/matches/match-controls";
 import { AwardsCard } from "@/components/admin/matches/awards-card";
+import { MatchReportCard } from "@/components/admin/matches/match-report-card";
 import { MatchStatusBadge, teamName, versus } from "@/components/admin/matches/match-bits";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { buildMatchSummary } from "@/domain/match-report";
 import { checkReadiness, isBeforeStart, isInPlay } from "@/domain/match-rules";
 import { can } from "@/domain/permissions";
 import { requirePagePermission } from "@/lib/auth/guard";
 import { getTeamSquadOptions, listScorerOptions } from "@/lib/repositories/match-admin";
 import { suggestAwards } from "@/domain/scoring/performance";
+import { contentRef, toNews } from "@/lib/repositories/content";
+import { getSiteSettings } from "@/lib/repositories/settings";
+import { matchNewsId } from "@/lib/services/match-news";
+import { followLinesOf } from "@/lib/utils/follow-lines";
 import { getMatch, getMatchPrivate, getPlayerStatsForMatch } from "@/lib/repositories/matches";
 import { getTeamsByIds } from "@/lib/repositories/teams";
 import { getTournament } from "@/lib/repositories/tournaments";
@@ -38,11 +44,15 @@ export default async function MatchAdminPage({ params }: { params: Promise<{ id:
     const squads = isBeforeStart(match.status) && can(user.role, "matches:manage")
       ? await Promise.all([match.teamAId, match.teamBId].map((t) => getTeamSquadOptions(match.seasonId, t))) : [[], []];
     const playerStats = match.finalized && match.result && match.result.type !== "no_result" && match.result.type !== "abandoned" ? await getPlayerStatsForMatch(match) : [];
-    return { match, priv, tournament, teams, scorers, squads, playerStats };
+    const reportable = match.finalized && Boolean(match.result);
+    const [settings, news] = reportable ? await Promise.all([getSiteSettings(), contentRef("news", matchNewsId(match.id)).get()]) : [null, null];
+    const summary = reportable ? buildMatchSummary(match, tournament?.name ?? "", playerStats, Object.fromEntries(teams.map((t) => [t.id, t.primaryColor]))) : null;
+    const report = summary && settings ? { summary, followLines: followLinesOf(settings), existing: (news ? toNews(news)?.status ?? null : null) } : null;
+    return { match, priv, tournament, teams, scorers, squads, playerStats, report };
   });
   if (data === null) return <div className="mx-auto max-w-6xl"><LoadError /></div>;
   if (data === "missing") notFound();
-  const { match: m, priv, tournament, teams, scorers, squads, playerStats } = data;
+  const { match: m, priv, tournament, teams, scorers, squads, playerStats, report } = data;
   const canManage = can(user.role, "matches:manage");
   const assigned = priv.scorerUid === user.uid || user.role === "superAdmin";
   // A scorer who is not assigned to this match has no business here beyond reading what the public sees.
@@ -125,6 +135,7 @@ export default async function MatchAdminPage({ params }: { params: Promise<{ id:
             summary: [p.bat ? `${p.bat.runs}${p.bat.out ? "" : "*"} (${p.bat.balls})` : "", p.bowl && p.bowl.legalBalls ? `${p.bowl.wickets}/${p.bowl.runs}` : "", p.catches ? `${p.catches} ct` : "", p.stumpings ? `${p.stumpings} st` : "", p.runOuts ? `${p.runOuts} ro` : ""].filter(Boolean).join(", "),
           }))} />
       ) : null}
+      {report ? <MatchReportCard matchId={m.id} summary={report.summary} followLines={report.followLines} existing={report.existing} canPost={can(user.role, "content:manage")} /> : null}
       {m.status === "abandoned" || m.status === "cancelled" || m.status === "postponed" ? <Alert className="mt-6" variant="info">This match is {m.status}{m.statusReason ? `: ${m.statusReason}` : ""}.</Alert> : null}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">

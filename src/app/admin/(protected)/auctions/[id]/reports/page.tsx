@@ -1,9 +1,8 @@
+import { PdfReportButton } from "@/components/admin/auction/pdf-report-button";
 import { notFound } from "next/navigation";
-import { Download } from "lucide-react";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { AuctionTabs, LotStatusBadge, Money, RunStatusBadge } from "@/components/admin/auction/auction-bits";
 import { BackLink, LoadError, loadFound, PageTitle } from "@/components/admin/league/page-kit";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { requirePagePermission } from "@/lib/auth/guard";
@@ -34,7 +33,7 @@ export default async function AuctionReportsPage({ params }: { params: Promise<{
       {!data || !r ? <div className="mt-6"><LoadError preview={user.preview} /></div> : (
         <>
           <PageTitle title={data.auction.name} badges={<RunStatusBadge status={data.auction.status} />} description="Everything here is calculated from the auction records. CSV files open in Excel and Google Sheets."
-            actions={EXPORTS.map(([k, l]) => <Button key={k} asChild variant="outline" size="sm"><a href={`/api/admin/auctions/${id}/export?report=${k}`}><Download className="h-4 w-4" aria-hidden />{l}</a></Button>)} />
+            actions={EXPORTS.map(([k, l]) => <PdfReportButton key={k} auctionId={id} kind={k} label={l} />)} />
           <AuctionTabs id={id} active="/reports" />
           <dl className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-5">
             {[["Sold", r.totals.sold], ["Unsold", r.totals.unsold], ["Still to go", r.totals.open], ["Total spent", <Money key="s" amount={r.totals.spent} />], ["Highest price", <Money key="h" amount={r.totals.highest} />]].map(([l, v]) => (

@@ -46,30 +46,35 @@ export async function getReportData(id: string) {
   return { auction, teams, players, report: buildReport(teams, players) };
 }
 
-export async function getAuctionExport(id: string, kind: "results" | "teams" | "unsold" | "bids" | "activity", notes = false): Promise<{ filename: string; csv: string } | null> {
+export type ExportCell = string | number | null;
+export interface AuctionExport { filename: string; csv: string; title: string; auctionName: string; /** Header row first. The CSV and the PDF are both made from this one table. */ table: ExportCell[][] }
+const EXPORT_TITLES = { results: "Sold players (in order)", teams: "Team summary", unsold: "Unsold players", bids: "Bid history", activity: "Activity log" } as const;
+
+export async function getAuctionExport(id: string, kind: "results" | "teams" | "unsold" | "bids" | "activity", notes = false): Promise<AuctionExport | null> {
   const data = await getReportData(id);
   if (!data) return null;
   const { auction, teams, players, report } = data;
   const teamName = new Map(teams.map((t) => [t.teamId, t.name]));
   const base = `auction-${auction.id}-${kind}`;
+  const exportOf = (b: string, table: ExportCell[][]): AuctionExport => ({ filename: `${b}.csv`, csv: toCsv(table), title: `${EXPORT_TITLES[kind]}`, auctionName: auction.name, table });
   if (kind === "results") {
-    return { filename: `${base}.csv`, csv: toCsv([["Order", "Player", "Category", "Team", "Base price", "Final price", "Bids"], ...report.soldInOrder.map((p) => [p.soldSeq, p.name, p.category, teamName.get(p.soldToTeamId ?? "") ?? "", p.basePrice, p.soldPrice, p.bidCount])]) };
+    return exportOf(base, [["Order", "Player", "Category", "Team", "Base price", "Final price", "Bids"], ...report.soldInOrder.map((p) => [p.soldSeq, p.name, p.category, teamName.get(p.soldToTeamId ?? "") ?? "", p.basePrice, p.soldPrice, p.bidCount])]);
   }
   if (kind === "teams") {
-    return { filename: `${base}.csv`, csv: toCsv([["Team", "Initial purse", "Adjustments", "Spent", "Remaining", "Players bought", "Squad size", "Average price"], ...report.teams.map((t) => [t.name, t.initialPurse, t.adjustment, t.spent, t.remainingPurse, t.playersBought, t.squadSize, t.averagePrice])]) };
+    return exportOf(base, [["Team", "Initial purse", "Adjustments", "Spent", "Remaining", "Players bought", "Squad size", "Average price"], ...report.teams.map((t) => [t.name, t.initialPurse, t.adjustment, t.spent, t.remainingPurse, t.playersBought, t.squadSize, t.averagePrice])]);
   }
   if (kind === "unsold") {
     const n = notes ? await getNotes(report.unsold.map((p) => p.id)) : new Map<string, string>();
-    return { filename: `${base}.csv`, csv: toCsv([["Player", "Category", "Base price", "Re-entries", ...(notes ? ["Notes"] : [])], ...report.unsold.map((p) => [p.name, p.category, p.basePrice, p.reentries, ...(notes ? [n.get(p.id) ?? ""] : [])])]) };
+    return exportOf(base, [["Player", "Category", "Base price", "Re-entries", ...(notes ? ["Notes"] : [])], ...report.unsold.map((p) => [p.name, p.category, p.basePrice, p.reentries, ...(notes ? [n.get(p.id) ?? ""] : [])])]);
   }
   if (kind === "bids") {
     const bids = await listBids(id, { limit: 500 });
     const pname = new Map(players.map((p) => [p.id, p.name]));
-    return { filename: `${base}.csv`, csv: toCsv([["Seq", "Player", "Team", "Amount", "Status", "Time"], ...[...bids].reverse().map((b) => [b.seq, pname.get(b.auctionPlayerId) ?? "", teamName.get(b.teamId) ?? "", b.amount, b.status, b.createdAt])]) };
+    return exportOf(base, [["Seq", "Player", "Team", "Amount", "Status", "Time"], ...[...bids].reverse().map((b) => [b.seq, pname.get(b.auctionPlayerId) ?? "", teamName.get(b.teamId) ?? "", b.amount, b.status, b.createdAt])]);
   }
   const events = await listEvents(id, 500);
   const pname = new Map(players.map((p) => [p.id, p.name]));
-  return { filename: `${base}.csv`, csv: toCsv([["Seq", "Type", "Player", "Team", "Amount", "Note", "By", "Time"], ...[...events].reverse().map((e) => [e.seq, e.type, pname.get(e.auctionPlayerId ?? "") ?? "", teamName.get(e.teamId ?? "") ?? "", e.amount, e.note, e.actorRole, e.at])]) };
+  return exportOf(base, [["Seq", "Type", "Player", "Team", "Amount", "Note", "By", "Time"], ...[...events].reverse().map((e) => [e.seq, e.type, pname.get(e.auctionPlayerId ?? "") ?? "", teamName.get(e.teamId ?? "") ?? "", e.amount, e.note, e.actorRole, e.at])]);
 }
 
 // ---------- public ----------

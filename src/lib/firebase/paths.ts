@@ -37,6 +37,8 @@ export const paths = {
   teams: "teams",
   /** Price categories (A/B/C, Gold/Platinum...) with a base price. Server-only: the API and server pages read them with the Admin SDK. */
   playerCategories: "playerCategories",
+  /** Post-match summary images (JPEG/PNG bytes, one per match). Project has no Firebase Storage, so they live here and are served by /api/match-card/[id]. */
+  matchCards: "matchCards",
   players: "players",
   /** players/{pid}/private/profile: phone, email, address, date of birth. Server-only. */
   playerPrivate: (pid: string) => `players/${pid}/private`,

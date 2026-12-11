@@ -229,3 +229,12 @@ All money is an integer number of taka. Dates are ISO strings (Bangladesh time i
 - **Snapshot.** The price and the category name are copied onto `auctionPlayers` (`basePrice`, `priceCategoryId`, `priceCategoryName`). Editing or deactivating a category later never changes players already in a pool, so a running or finished auction cannot change under its bidders.
 - **Not the same as the role group.** `auctionPlayers.category` / `rules.categoryLimits` still mean the playing-role group (batsman, bowler, ...) and are unchanged. Price categories are an independent, admin-defined tag.
 - **Migration.** None needed: all new fields are optional. Existing players are untagged and keep their current base prices.
+
+
+## Match reports, post-match images and site settings
+
+- **`news/match-{matchId}`**: one news article per match, created by the "Post match news" button on the admin match page (finalized matches only). Extra optional fields on news: `matchId`, `cardImageUrl` (always `/api/match-card/{matchId}?v={version}`; any other value is ignored on read). Posting again updates the same article. Audited as `content.create/update/publish/unpublish`.
+- **`matchCards/{matchId}`**: the generated 1080 x 1350 summary image: `data` (bytes, JPEG or PNG, at most 700 KB, checked by file signature on the server), `contentType`, `size`, `version`. The project has no Firebase Storage, so the image lives here and is served by `GET /api/match-card/{id}` (public, immutable cache, only for a published and finalized match). Server-only: Firestore rules deny all client access.
+- **`settings/site`**: league name, tagline, contact details, social links (https only), the follow message printed on the match image, and the announcement banner. Edited at `/admin/settings` (`settings:manage`, Super Admin). Read by the public footer, the banner and the match image. Server-only; links are re-checked on read.
+- The image itself is drawn in the administrator's browser (canvas) so Bengali text is shaped correctly; only the finished JPEG is uploaded. Logo files are read from `public/images/gpl-logo-hd.png` (see `public/images/README.md`).
+- Auction report PDFs are also made in the browser from the same table the CSV export uses (`GET /api/admin/auctions/{id}/export?report=...&format=json`). The CSV endpoint still works without `format`.

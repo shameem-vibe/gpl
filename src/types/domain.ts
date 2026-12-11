@@ -54,6 +54,7 @@ export type AuditAction =
   | "tournament.update"
   | "tournament.status_change"
   | "tournament.teams_update"
+  | "settings.update"
   | "category.create"
   | "category.update"
   | "category.status_change"
@@ -126,7 +127,7 @@ export interface AuditLogEntry {
   actorEmail: string | null;
   actorRole: Role | null;
   action: AuditAction;
-  targetType: "user" | "session" | "season" | "tournament" | "team" | "player" | "seasonTeam" | "seasonPlayer" | "image" | "registration" | "news" | "video" | "sponsor" | "stream" | "match" | "auction" | "playerCategory";
+  targetType: "user" | "session" | "season" | "tournament" | "team" | "player" | "seasonTeam" | "seasonPlayer" | "image" | "registration" | "news" | "video" | "sponsor" | "stream" | "match" | "auction" | "playerCategory" | "settings";
   targetId: string;
   summary: string;
   /** Small before/after map. Must never contain secrets, tokens, links or passwords. */

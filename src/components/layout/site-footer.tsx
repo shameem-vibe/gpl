@@ -1,19 +1,28 @@
 import Link from "next/link";
-import { Facebook, Mail, MapPin, Phone, Youtube } from "lucide-react";
+import { Facebook, Instagram, Mail, MapPin, MessageCircle, Phone, Youtube } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { LEAGUE_LINKS, PUBLIC_NAV, SITE } from "@/lib/constants/site";
+import { getPublicSettings } from "@/lib/repositories/public-content";
+import { DEFAULT_SETTINGS } from "@/types/settings";
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  // Settings come from the admin panel; if they cannot be read the footer still renders with the defaults.
+  const cfg = await getPublicSettings().catch(() => DEFAULT_SETTINGS);
+  const social = [
+    { href: cfg.facebookUrl, label: "GPL on Facebook", Icon: Facebook }, { href: cfg.youtubeUrl, label: "GPL on YouTube", Icon: Youtube },
+    { href: cfg.instagramUrl, label: "GPL on Instagram", Icon: Instagram }, { href: cfg.whatsappUrl, label: "GPL on WhatsApp", Icon: MessageCircle },
+  ].filter((x) => x.href);
   return (
     <footer className="stripes mt-8 border-t border-chalk/10 bg-pitch-950">
       <div className="container grid gap-10 py-12 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <Logo />
-          <p className="mt-4 max-w-sm text-chalk-mute">{SITE.secondary}</p>
-          <div className="mt-5 flex gap-2">
-            <a href={SITE.social.facebook} aria-label="GPL on Facebook" className="rounded-md border border-chalk/15 p-2.5 text-chalk-dim hover:border-gold hover:text-gold"><Facebook className="h-5 w-5" /></a>
-            <a href={SITE.social.youtube} aria-label="GPL on YouTube" className="rounded-md border border-chalk/15 p-2.5 text-chalk-dim hover:border-gold hover:text-gold"><Youtube className="h-5 w-5" /></a>
-          </div>
+          <p className="mt-4 max-w-sm text-chalk-mute">{cfg.tagline || SITE.secondary}</p>
+          {social.length ? (
+            <div className="mt-5 flex gap-2">
+              {social.map(({ href, label, Icon }) => <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="rounded-md border border-chalk/15 p-2.5 text-chalk-dim hover:border-gold hover:text-gold"><Icon className="h-5 w-5" /></a>)}
+            </div>
+          ) : null}
         </div>
         <nav aria-label="Footer">
           <h2 className="text-xl">Explore</h2>
@@ -26,14 +35,14 @@ export function SiteFooter() {
         <div>
           <h2 className="text-xl">Contact</h2>
           <ul className="mt-3 space-y-2 text-chalk-dim">
-            <li className="flex items-center gap-2"><MapPin className="h-4 w-4 text-gold" aria-hidden />{SITE.contact.location}</li>
-            <li className="flex items-center gap-2"><Phone className="h-4 w-4 text-gold" aria-hidden />{SITE.contact.phone}</li>
-            <li className="flex items-center gap-2"><Mail className="h-4 w-4 text-gold" aria-hidden />{SITE.contact.email}</li>
+            {cfg.contactLocation ? <li className="flex items-center gap-2"><MapPin className="h-4 w-4 text-gold" aria-hidden />{cfg.contactLocation}</li> : null}
+            {cfg.contactPhone ? <li className="flex items-center gap-2"><Phone className="h-4 w-4 text-gold" aria-hidden />{cfg.contactPhone}</li> : null}
+            {cfg.contactEmail ? <li className="flex items-center gap-2"><Mail className="h-4 w-4 text-gold" aria-hidden /><a href={`mailto:${cfg.contactEmail}`} className="hover:text-gold">{cfg.contactEmail}</a></li> : null}
           </ul>
         </div>
       </div>
       <div className="border-t border-chalk/10 py-4 text-center text-sm text-chalk-mute">
-        © {new Date().getFullYear()} Gobindapur Premier League. Contact details above are placeholders.
+        © {new Date().getFullYear()} {cfg.leagueName}.
       </div>
     </footer>
   );

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Newspaper, Play, Video } from "lucide-react";
+import { Newspaper, Video } from "lucide-react";
+import { VideoCard } from "@/components/public/content/video-modal";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { RemoteImage } from "@/components/shared/remote-image";
@@ -15,18 +16,7 @@ export function VideoGrid({ videos }: { videos: PublicVideo[] }) {
   return (
     <ul className="grid gap-4 md:grid-cols-3">
       {videos.map((v) => (
-        <li key={v.id}>
-          <Link href={`/videos/${v.id}`} className="group block">
-            <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-pitch-700">
-              <RemoteImage src={youtubeThumb(v.youtubeId)} alt="" width={480} height={360} className="absolute inset-0 h-full w-full object-cover" />
-              <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-gold text-pitch-950 transition-transform group-hover:scale-105">
-                <Play className="h-6 w-6 translate-x-0.5" aria-hidden />
-              </span>
-            </div>
-            <h3 className="mt-3 text-lg font-medium leading-snug group-hover:text-gold">{v.title}</h3>
-            {v.publishedAt ? <p className="text-sm text-chalk-mute">{formatDate(v.publishedAt)}</p> : null}
-          </Link>
-        </li>
+        <li key={v.id}><VideoCard id={v.id} title={v.title} youtubeId={v.youtubeId} publishedAt={v.publishedAt} /></li>
       ))}
     </ul>
   );
