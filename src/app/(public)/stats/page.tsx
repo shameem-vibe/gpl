@@ -38,13 +38,13 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
       <div className="container space-y-4 pt-8">
         <nav aria-label="Season" className="flex gap-2 overflow-x-auto pb-1">
           <span className="self-center pr-1 text-sm text-chalk-mute">Season</span>
-          {seasons.map((s) => <Link key={s.id} href={href(s.id)} aria-current={s.id === season.id ? "page" : undefined} className={chip(s.id === season.id)}>{s.name}</Link>)}
+          {seasons.map((s) => <Link key={s.id} href={href(s.id)} data-track="stats_filter" data-track-label={`season: ${s.name}`} aria-current={s.id === season.id ? "page" : undefined} className={chip(s.id === season.id)}>{s.name}</Link>)}
         </nav>
         {tournaments.length > 1 ? (
           <nav aria-label="Tournament" className="flex gap-2 overflow-x-auto pb-1">
             <span className="self-center pr-1 text-sm text-chalk-mute">Tournament</span>
-            <Link href={href(season.id)} aria-current={!tournament ? "page" : undefined} className={chip(!tournament)}>All tournaments</Link>
-            {tournaments.map((t) => <Link key={t.id} href={href(season.id, t.id)} aria-current={tournament?.id === t.id ? "page" : undefined} className={chip(tournament?.id === t.id)}>{t.name}</Link>)}
+            <Link href={href(season.id)} data-track="stats_filter" data-track-label="all tournaments" aria-current={!tournament ? "page" : undefined} className={chip(!tournament)}>All tournaments</Link>
+            {tournaments.map((t) => <Link key={t.id} href={href(season.id, t.id)} data-track="stats_filter" data-track-label={`tournament: ${t.name}`} aria-current={tournament?.id === t.id ? "page" : undefined} className={chip(tournament?.id === t.id)}>{t.name}</Link>)}
           </nav>
         ) : null}
         <p className="text-sm text-chalk-mute" role="status">{season.name}{tournament ? ` · ${tournament.name}` : ""} · based on {view?.matches ?? 0} finished match{view?.matches === 1 ? "" : "es"}</p>

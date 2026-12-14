@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   tagline: "Our Ground. Our Glory.",
   contactEmail: "", contactPhone: "", contactLocation: "Gobindapur, Bangladesh",
   facebookUrl: "", youtubeUrl: "", instagramUrl: "", whatsappUrl: "",
-  followMessage: "ফলো করুন গোবিন্দপুর প্রিমিয়ার লিগ",
+  followMessage: "ফলো করুন Gobindapur Premier League",
   announcementEnabled: false, announcementText: "", announcementLink: "",
 };
 

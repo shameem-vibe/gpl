@@ -55,7 +55,7 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader title="Fixtures" description="Live matches, what is next and how it ended. Filter by date, team, venue or tournament." />
       <div className="container py-10">
-        <form method="get" action="/matches" aria-label="Filter fixtures" className="mb-8 rounded-lg border border-chalk/10 bg-pitch-800/40 p-4 md:p-5">
+        <form method="get" action="/matches" data-track-form="fixtures_filter" aria-label="Filter fixtures" className="mb-8 rounded-lg border border-chalk/10 bg-pitch-800/40 p-4 md:p-5">
           <input type="hidden" name="tab" value={tab} />
           <div className="mb-3 flex items-center gap-2 text-chalk-dim"><SlidersHorizontal className="h-4 w-4 text-gold" aria-hidden /><h2 className="font-sans text-sm font-semibold tracking-normal">Filter fixtures</h2></div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">

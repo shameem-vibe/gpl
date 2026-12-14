@@ -1,4 +1,5 @@
 "use client";
+import { trackEvent } from "@/lib/analytics/track";
 import { useState } from "react";
 import { Radio } from "lucide-react";
 import { CommentaryFeed } from "@/components/public/match/commentary-feed";
@@ -27,7 +28,7 @@ export function MatchCenter({ match, initial, youtubeId, teamColors = {} }: { ma
       {mode === "polling" && !data.fields.finalized ? <p className="mb-3 text-xs text-chalk-mute"><Radio className="mr-1 inline h-3 w-3" aria-hidden />Updating every few seconds.</p> : null}
       <div role="tablist" aria-label="Match sections" className="mb-5 flex gap-1 overflow-x-auto border-b border-chalk/10">
         {TABS.map((t) => (
-          <button key={t.id} role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`panel-${t.id}`} onClick={() => setTab(t.id)}
+          <button key={t.id} role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`panel-${t.id}`} onClick={() => { setTab(t.id); trackEvent("match_tab", { tab: t.id, match_id: match.id }); }}
             className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium ${tab === t.id ? "border-gold text-gold" : "border-transparent text-chalk-dim hover:text-chalk"}`}>{t.label}</button>
         ))}
       </div>

@@ -6,14 +6,20 @@ const isProd = process.env.NODE_ENV === "production";
 const imageHosts = (process.env.NEXT_PUBLIC_IMAGE_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
 const imgSrc = imageHosts.length ? imageHosts.map((h) => `https://${h} https://*.${h}`).join(" ") : "https:";
 
+// Google Analytics (optional). The policy is only widened when NEXT_PUBLIC_GA_ID is set, so a site without analytics keeps the strict one.
+const ga = /^G-[A-Z0-9]{4,14}$/.test(process.env.NEXT_PUBLIC_GA_ID ?? "");
+const gaScript = ga ? " https://www.googletagmanager.com" : "";
+const gaConnect = ga ? " https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com" : "";
+const gaImg = ga ? " https://*.google-analytics.com https://*.googletagmanager.com" : "";
+
 // NOTE: 'unsafe-inline' for scripts is required until we add nonce-based CSP (tracked in docs/SECURITY.md).
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${isProd ? "" : "'unsafe-eval'"} https://www.google.com https://www.gstatic.com https://apis.google.com`,
+  `script-src 'self' 'unsafe-inline' ${isProd ? "" : "'unsafe-eval'"} https://www.google.com https://www.gstatic.com https://apis.google.com${gaScript}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: https://i.ytimg.com ${imgSrc}`,
+  `img-src 'self' data: https://i.ytimg.com ${imgSrc}${gaImg}`,
   "font-src 'self' data:",
-  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
+  `connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com${gaConnect}`,
   "frame-src https://www.youtube-nocookie.com https://www.google.com https://*.firebaseapp.com",
   "object-src 'none'",
   "base-uri 'self'",

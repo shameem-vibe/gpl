@@ -1,8 +1,9 @@
 "use client";
+import { trackEvent } from "@/lib/analytics/track";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -39,15 +40,21 @@ export function RegistrationForm({ seasons, defaultSeasonId }: { seasons: OpenSe
   const [serverError, setServerError] = useState<string | null>(null);
   useEffect(() => { setValue("seasonId", defaultSeasonId); }, [defaultSeasonId, setValue]);
 
+  const started = useRef(false);
+  const onInvalid = (errs: Record<string, unknown>) => trackEvent("registration_error", { reason: "validation", fields: Object.keys(errs).join(",") });
+
   async function onValid(data: RegistrationFormData) {
     setServerError(null);
+    trackEvent("registration_submit", { season_id: data.seasonId });
     const token = await getAppCheckToken();
     try {
       const res = await fetch("/api/registration", { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { "X-Firebase-AppCheck": token } : {}) }, body: JSON.stringify(data) });
       const out = (await res.json().catch(() => ({}))) as { reference?: string; seasonId?: string; error?: string };
-      if (!res.ok || !out.reference) { setServerError(out.error ?? "We could not submit your application. Please try again. / আবেদন জমা দেওয়া যায়নি, আবার চেষ্টা করুন।"); return; }
+      if (!res.ok || !out.reference) { trackEvent("registration_error", { reason: "server", status: res.status }); setServerError(out.error ?? "We could not submit your application. Please try again. / আবেদন জমা দেওয়া যায়নি, আবার চেষ্টা করুন।"); return; }
+      trackEvent("registration_success", { season_id: out.seasonId ?? data.seasonId });
       router.push(`/registration-success?ref=${encodeURIComponent(out.reference)}&season=${encodeURIComponent(out.seasonId ?? data.seasonId)}`);
     } catch {
+      trackEvent("registration_error", { reason: "network" });
       setServerError("We could not reach the server. Check your connection and try again. / সার্ভারে যোগাযোগ করা যায়নি, ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।");
     }
   }
@@ -62,7 +69,7 @@ export function RegistrationForm({ seasons, defaultSeasonId }: { seasons: OpenSe
   const choose = "বেছে নিন… (Choose…)";
 
   return (
-    <form onSubmit={handleSubmit(onValid)} noValidate className="space-y-6" aria-busy={isSubmitting}>
+    <form onSubmit={handleSubmit(onValid, onInvalid)} onFocusCapture={() => { if (!started.current) { started.current = true; trackEvent("registration_start"); } }} noValidate className="space-y-6" aria-busy={isSubmitting}>
       <aside aria-label="কীভাবে আবেদন করবেন · How to apply" className="rounded-lg border border-gold/30 bg-pitch-800/60 p-5">
         <h2 className="font-display text-2xl text-gold"><Bn>কীভাবে আবেদন করবেন</Bn> · How to apply</h2>
         <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-chalk-dim">{HOW_TO_APPLY_BN.map((t) => <li key={t}><Bn>{t}</Bn></li>)}</ol>

@@ -1,4 +1,5 @@
 "use client";
+import { trackEvent } from "@/lib/analytics/track";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
@@ -33,8 +34,8 @@ export function TrackForm({ initialReference }: { initialReference: string }) {
   async function lookup(e?: React.FormEvent) {
     e?.preventDefault();
     setPending(true); setError(null); setReplyDone(false);
-    try { setResult(await post<PublicApplicationStatus>("/api/registration/track", { reference, phoneNumber: phone })); }
-    catch (err) { setResult(null); setError(err instanceof Error ? err.message : "Something went wrong."); }
+    try { setResult(await post<PublicApplicationStatus>("/api/registration/track", { reference, phoneNumber: phone })); trackEvent("track_application", { result: "found" }); }
+    catch (err) { setResult(null); trackEvent("track_application", { result: "not_found_or_error" }); setError(err instanceof Error ? err.message : "Something went wrong."); }
     finally { setPending(false); }
   }
 

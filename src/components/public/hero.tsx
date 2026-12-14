@@ -27,9 +27,9 @@ export function Hero({ data }: { data: HomeData }) {
             {SITE.secondary} Follow every ball, every wicket and every bid from the village ground.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild size="lg"><Link href="/live"><PlayCircle className="h-5 w-5" aria-hidden />Watch live</Link></Button>
-            <Button asChild size="lg" variant="outline"><Link href="/register-player"><UserPlus className="h-5 w-5" aria-hidden />Register as a player</Link></Button>
-            <Button asChild size="lg" variant="ghost"><Link href="/matches"><CalendarDays className="h-5 w-5" aria-hidden />Fixtures</Link></Button>
+            <Button asChild size="lg"><Link href="/live" data-track="cta_click" data-track-label="hero_watch_live"><PlayCircle className="h-5 w-5" aria-hidden />Watch live</Link></Button>
+            <Button asChild size="lg" variant="outline"><Link href="/register-player" data-track="cta_click" data-track-label="hero_register"><UserPlus className="h-5 w-5" aria-hidden />Register as a player</Link></Button>
+            <Button asChild size="lg" variant="ghost"><Link href="/matches" data-track="cta_click" data-track-label="hero_fixtures"><CalendarDays className="h-5 w-5" aria-hidden />Fixtures</Link></Button>
           </div>
         </div>
         {featured ? <Scoreboard match={featured} /> : null}

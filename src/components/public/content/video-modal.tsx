@@ -1,4 +1,5 @@
 "use client";
+import { trackEvent } from "@/lib/analytics/track";
 import { Play } from "lucide-react";
 import { useState } from "react";
 import { YouTubeEmbed } from "@/components/public/content/youtube-embed";
@@ -18,7 +19,7 @@ export function VideoCard({ id, title, youtubeId, publishedAt }: { id: string; t
   const [open, setOpen] = useState(false);
   if (!isYouTubeId(youtubeId)) return null;
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) trackEvent("video_play", { video_id: id, title }); }}>
       <DialogTrigger asChild>
         <button type="button" data-video-id={id} className="group block w-full text-left">
           <span className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-pitch-700">
