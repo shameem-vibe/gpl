@@ -27,9 +27,21 @@ const csp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+// The browser can only read environment variables that Next.js is told to put into the page code. Next does that on its own
+// for names starting with NEXT_PUBLIC_, but this project names its public settings NEXT_* (for example
+// NEXT_FIREBASE_API_KEY), so they are listed here. Without this the admin login says "Firebase is not configured".
+// Only these public identifiers are listed; secrets (FIREBASE_ADMIN_*, REGISTRATION_SECRET) must never be added here.
+// Values are read when the site is built, so after changing one in Vercel you must Redeploy.
+const PUBLIC_ENV_NAMES = [
+  "NEXT_SITE_URL", "NEXT_FIREBASE_API_KEY", "NEXT_FIREBASE_AUTH_DOMAIN", "NEXT_FIREBASE_PROJECT_ID", "NEXT_FIREBASE_APP_ID",
+  "NEXT_FIREBASE_STORAGE_BUCKET", "NEXT_FIREBASE_MESSAGING_SENDER_ID", "NEXT_APPCHECK_SITE_KEY", "NEXT_IMAGE_HOSTS", "NEXT_GA_ID",
+];
+const publicEnv = Object.fromEntries(PUBLIC_ENV_NAMES.map((k) => [k, (process.env[k] ?? "").trim()]).filter(([, v]) => v !== ""));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  env: publicEnv,
   poweredByHeader: false,
   images: { remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }] },
   async redirects() {
