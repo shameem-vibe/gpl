@@ -1,3 +1,5 @@
+import { resolveSiteUrl } from "@/lib/env/site-url";
+
 export const SITE = {
   name: "Gobindapur Premier League",
   short: "GPL",
@@ -5,7 +7,7 @@ export const SITE = {
   secondary: "One village. One game. One champion.",
   description:
     "The home of village cricket in Gobindapur, Bangladesh: live scores, fixtures, teams, players and the player auction.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  url: resolveSiteUrl(process.env),
   // TODO(owner): replace with real contact details and social URLs
   contact: { email: "contact@example.com", phone: "+880 1XXX-XXXXXX", location: "Gobindapur, Bangladesh" },
   social: { facebook: "#", youtube: "#" },

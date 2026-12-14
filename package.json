@@ -11,7 +11,10 @@
     "test": "vitest run",
     "emulators": "firebase emulators:start --only firestore,auth,storage",
     "test:rules": "firebase emulators:exec --only firestore,storage \"vitest run --config vitest.rules.config.ts\"",
-    "admin:bootstrap": "node --env-file=.env.local scripts/bootstrap-super-admin.mjs"
+    "admin:bootstrap": "node --env-file=.env.local scripts/bootstrap-super-admin.mjs",
+    "check:env": "node scripts/env-check.mjs",
+    "vercel:env": "node scripts/vercel-env.mjs",
+    "prebuild": "node scripts/env-check.mjs --vercel-only"
   },
   "dependencies": {
     "@hookform/resolvers": "3.10.0",

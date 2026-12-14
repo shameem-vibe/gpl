@@ -7,7 +7,7 @@ const imageHosts = (process.env.NEXT_PUBLIC_IMAGE_HOSTS ?? "").split(",").map((h
 const imgSrc = imageHosts.length ? imageHosts.map((h) => `https://${h} https://*.${h}`).join(" ") : "https:";
 
 // Google Analytics (optional). The policy is only widened when NEXT_PUBLIC_GA_ID is set, so a site without analytics keeps the strict one.
-const ga = /^G-[A-Z0-9]{4,14}$/.test(process.env.NEXT_PUBLIC_GA_ID ?? "");
+const ga = /^G-[A-Z0-9]{4,14}$/.test((process.env.NEXT_PUBLIC_GA_ID ?? "").trim());
 const gaScript = ga ? " https://www.googletagmanager.com" : "";
 const gaConnect = ga ? " https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com" : "";
 const gaImg = ga ? " https://*.google-analytics.com https://*.googletagmanager.com" : "";
@@ -20,7 +20,7 @@ const csp = [
   `img-src 'self' data: https://i.ytimg.com ${imgSrc}${gaImg}`,
   "font-src 'self' data:",
   `connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com${gaConnect}`,
-  "frame-src https://www.youtube-nocookie.com https://www.google.com https://*.firebaseapp.com",
+  "frame-src https://www.youtube-nocookie.com https://www.google.com https://recaptcha.google.com https://*.firebaseapp.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

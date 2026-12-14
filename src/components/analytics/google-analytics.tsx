@@ -8,7 +8,7 @@ import { isValidGaId } from "@/lib/analytics/events";
  * AnalyticsTracker (so `send_page_view` is off here), and IP addresses are anonymised.
  */
 export function GoogleAnalytics() {
-  const id = process.env.NEXT_PUBLIC_GA_ID;
+  const id = process.env.NEXT_PUBLIC_GA_ID?.trim(); // a stray space pasted into the dashboard must not silently switch analytics off
   if (!isValidGaId(id)) return null;
   return (
     <>
