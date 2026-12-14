@@ -14,11 +14,11 @@ const text = (els: ReactElement[]) => JSON.stringify(els.map((e) => e.props));
 
 describe("GoogleAnalytics", () => {
   it("loads nothing when no id is configured or the id is invalid", () => {
-    vi.stubEnv("NEXT_PUBLIC_GA_ID", ""); expect(GoogleAnalytics()).toBeNull();
-    vi.stubEnv("NEXT_PUBLIC_GA_ID", "G-ABC\"><script>alert(1)</script>"); expect(GoogleAnalytics()).toBeNull();
+    vi.stubEnv("NEXT_GA_ID", ""); expect(GoogleAnalytics()).toBeNull();
+    vi.stubEnv("NEXT_GA_ID", "G-ABC\"><script>alert(1)</script>"); expect(GoogleAnalytics()).toBeNull();
   });
   it("loads gtag with page views off (the tracker sends them) and IP anonymisation when an id is set", () => {
-    vi.stubEnv("NEXT_PUBLIC_GA_ID", "G-ABCD123456");
+    vi.stubEnv("NEXT_GA_ID", "G-ABCD123456");
     const out = text(flat(GoogleAnalytics()));
     expect(out).toContain("googletagmanager.com/gtag/js?id=G-ABCD123456");
     expect(out).toContain("send_page_view:false");

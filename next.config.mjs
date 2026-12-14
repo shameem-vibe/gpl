@@ -1,13 +1,13 @@
 const isProd = process.env.NODE_ENV === "production";
 
 // Images are links to pictures hosted elsewhere (no Firebase Storage). By default any https image host is allowed in
-// img-src. Set NEXT_PUBLIC_IMAGE_HOSTS="res.cloudinary.com,i.imgur.com" to restrict images to those hosts (the same list
+// img-src. Set NEXT_IMAGE_HOSTS="res.cloudinary.com,i.imgur.com" to restrict images to those hosts (the same list
 // is enforced when a link is saved, see src/lib/validation/image-url.ts).
-const imageHosts = (process.env.NEXT_PUBLIC_IMAGE_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+const imageHosts = (process.env.NEXT_IMAGE_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
 const imgSrc = imageHosts.length ? imageHosts.map((h) => `https://${h} https://*.${h}`).join(" ") : "https:";
 
-// Google Analytics (optional). The policy is only widened when NEXT_PUBLIC_GA_ID is set, so a site without analytics keeps the strict one.
-const ga = /^G-[A-Z0-9]{4,14}$/.test((process.env.NEXT_PUBLIC_GA_ID ?? "").trim());
+// Google Analytics (optional). The policy is only widened when NEXT_GA_ID is set, so a site without analytics keeps the strict one.
+const ga = /^G-[A-Z0-9]{4,14}$/.test((process.env.NEXT_GA_ID ?? "").trim());
 const gaScript = ga ? " https://www.googletagmanager.com" : "";
 const gaConnect = ga ? " https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com" : "";
 const gaImg = ga ? " https://*.google-analytics.com https://*.googletagmanager.com" : "";

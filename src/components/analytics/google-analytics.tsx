@@ -3,12 +3,12 @@ import { AnalyticsTracker } from "@/components/analytics/analytics-tracker";
 import { isValidGaId } from "@/lib/analytics/events";
 
 /**
- * Loads Google Analytics 4 when NEXT_PUBLIC_GA_ID is set (for example G-ABC123XYZ). Without it nothing is loaded. It is
+ * Loads Google Analytics 4 when NEXT_GA_ID is set (for example G-ABC123XYZ). Without it nothing is loaded. It is
  * rendered by the public layout only, so the admin panel never loads or reports to analytics. Page views are sent by
  * AnalyticsTracker (so `send_page_view` is off here), and IP addresses are anonymised.
  */
 export function GoogleAnalytics() {
-  const id = process.env.NEXT_PUBLIC_GA_ID?.trim(); // a stray space pasted into the dashboard must not silently switch analytics off
+  const id = process.env.NEXT_GA_ID?.trim(); // a stray space pasted into the dashboard must not silently switch analytics off
   if (!isValidGaId(id)) return null;
   return (
     <>

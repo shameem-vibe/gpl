@@ -12,7 +12,7 @@ npm run dev                    # http://localhost:3000
 ```
 
 ### First administrator
-1. Fill `.env.local` (public `NEXT_PUBLIC_FIREBASE_*` values and the server-only `FIREBASE_ADMIN_*` service-account values).
+1. Fill `.env.local` (public `NEXT_FIREBASE_*` values and the server-only `FIREBASE_ADMIN_*` service-account values).
 2. Enable **Authentication -> Email/Password** and create Firestore in the Firebase console.
 3. `npm run admin:bootstrap -- you@example.com "Your Name"` (one-time; refuses if a Super Admin exists).
 4. Deploy rules and indexes: `npx firebase-tools deploy --only firestore`.

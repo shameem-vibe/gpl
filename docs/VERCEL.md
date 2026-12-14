@@ -28,14 +28,14 @@ Everything here is free (Vercel Hobby + Firebase Spark). Do the steps in order.
    ```
    Then delete the JSON file. (It prints the private key on one line with `\n` escapes, which is the form this project expects. Quotes or real line breaks also work.)
 4. `REGISTRATION_SECRET`: `openssl rand -hex 32` (or `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Set it once; **never change it later** (duplicate-application protection depends on it).
-5. **Environments:** tick **Production** for all of them. For Preview deployments either leave them out or use a separate Firebase project: previews that share the production keys write into your real database. Keep `NEXT_PUBLIC_GA_ID` on Production only so test visits do not pollute analytics.
+5. **Environments:** tick **Production** for all of them. For Preview deployments either leave them out or use a separate Firebase project: previews that share the production keys write into your real database. Keep `NEXT_GA_ID` on Production only so test visits do not pollute analytics.
 6. **Do not** add `ADMIN_UI_PREVIEW`. It shows the admin screens without a login.
-7. Deploy. `NEXT_PUBLIC_*` values are baked in at build time, so after changing one you must **Redeploy**.
+7. Deploy. `NEXT_*` values are baked in at build time, so after changing one you must **Redeploy**.
 
 ### Reading the build log
 At the top of the build log you will see `[env] Environment check`, with `ok`, `warn` and `FAIL` lines (never any secret values). A `FAIL` means a variable is missing or wrong. By default the build continues so you can still see the site; add `ENV_CHECK_STRICT=1` to make a `FAIL` stop the build. You can also run `npm run check:env` locally (load your variables first, for example `node --env-file=.env.local scripts/env-check.mjs`).
 
-If `NEXT_PUBLIC_SITE_URL` is empty the site uses the Vercel address automatically; set it once you add a custom domain.
+If `NEXT_SITE_URL` is empty the site uses the Vercel address automatically; set it once you add a custom domain.
 
 ## 3. After the first deploy
 1. **Authorized domains:** Firebase > Authentication > Settings > Authorized domains > add your `*.vercel.app` domain and your custom domain. Without this, admin login and password reset fail.
@@ -47,10 +47,10 @@ If `NEXT_PUBLIC_SITE_URL` is empty the site uses the Vercel address automaticall
 3. Open **Admin > Settings**: check "System status" is all green, then fill in contact details, social links and the match-image follow message.
 4. **Smoke test** (use dummy data): create a season, team, player registration (approve it), a match with live scoring, finalize it, then try *Download match info image* and *Post match news*. Open the public pages on your phone.
 5. Google Analytics: open the site, then GA > Reports > Realtime. You should see yourself within a minute (ad blockers hide this, so test in a clean browser).
-6. Optional but recommended: App Check (reCAPTCHA v3). Create the key, set `NEXT_PUBLIC_APPCHECK_SITE_KEY`, redeploy, confirm real applications still work, **then** set `REGISTRATION_REQUIRE_APPCHECK=true`.
+6. Optional but recommended: App Check (reCAPTCHA v3). Create the key, set `NEXT_APPCHECK_SITE_KEY`, redeploy, confirm real applications still work, **then** set `REGISTRATION_REQUIRE_APPCHECK=true`.
 
 ## 4. Custom domain
-Vercel > Settings > Domains > add it and follow the DNS instructions. Then set `NEXT_PUBLIC_SITE_URL` to it, add it to Firebase Authorized domains, and redeploy.
+Vercel > Settings > Domains > add it and follow the DNS instructions. Then set `NEXT_SITE_URL` to it, add it to Firebase Authorized domains, and redeploy.
 
 ## Troubleshooting
 | What you see | Cause and fix |
@@ -60,6 +60,6 @@ Vercel > Settings > Domains > add it and follow the DNS instructions. Then set `
 | Admin login fails | Domain not in Firebase Authorized domains, or no admin account yet (`npm run admin:bootstrap`). |
 | Admin pages show "could not load" | Firestore rules/indexes not deployed, or the index is still building. |
 | Build fails at "Failed to fetch Inter from Google Fonts" | Temporary network problem on the build machine: redeploy. |
-| Analytics shows nothing | `NEXT_PUBLIC_GA_ID` not set on Production, not redeployed, or an ad blocker. |
-| Images do not show | The image host is blocked by `NEXT_PUBLIC_IMAGE_HOSTS`, or the link is not https. |
-| Everything looks fine locally but not online | A `NEXT_PUBLIC_*` value was changed without redeploying. |
+| Analytics shows nothing | `NEXT_GA_ID` not set on Production, not redeployed, or an ad blocker. |
+| Images do not show | The image host is blocked by `NEXT_IMAGE_HOSTS`, or the link is not https. |
+| Everything looks fine locally but not online | A `NEXT_*` value was changed without redeploying. |

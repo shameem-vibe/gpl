@@ -4,7 +4,7 @@ Analytics is **optional** and **public-site only**. The admin panel never loads 
 
 ## Turn it on
 1. In Google Analytics create a GA4 property and a Web data stream. Copy the Measurement ID (looks like `G-ABC123XYZ`).
-2. In Vercel add the environment variable `NEXT_PUBLIC_GA_ID` with that value, then redeploy.
+2. In Vercel add the environment variable `NEXT_GA_ID` with that value, then redeploy.
 3. Leave it empty (or unset) to keep analytics off. With no ID the page loads nothing and the Content-Security-Policy stays strict (it is only widened for Google when the ID is set).
 
 ## What is tracked

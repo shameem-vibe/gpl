@@ -32,8 +32,8 @@ export default async function SettingsPage() {
           <CardContent>
             <ul className="space-y-3">
               <Status ok={isAdminConfigured()} label="Firebase (server)" detail={isAdminConfigured() ? "The server can read and write Firestore." : "Not configured: the public site shows sample data."} />
-              <Status ok={Boolean(process.env.NEXT_PUBLIC_SITE_URL)} label="Site address" detail={process.env.NEXT_PUBLIC_SITE_URL ? "NEXT_PUBLIC_SITE_URL is set (used in links and the sitemap)." : "NEXT_PUBLIC_SITE_URL is not set. Set it in Vercel so shared links and the sitemap use your real address."} />
-              <Status ok={hosts !== null} label="Image host allow-list" detail={hosts ? `Images may only come from: ${hosts.join(", ")}.` : "Any https image host is accepted. Set NEXT_PUBLIC_IMAGE_HOSTS to restrict it."} />
+              <Status ok={Boolean(process.env.NEXT_SITE_URL)} label="Site address" detail={process.env.NEXT_SITE_URL ? "NEXT_SITE_URL is set (used in links and the sitemap)." : "NEXT_SITE_URL is not set. Set it in Vercel so shared links and the sitemap use your real address."} />
+              <Status ok={hosts !== null} label="Image host allow-list" detail={hosts ? `Images may only come from: ${hosts.join(", ")}.` : "Any https image host is accepted. Set NEXT_IMAGE_HOSTS to restrict it."} />
             </ul>
             <p className="mt-5 text-sm text-chalk-mute">The current season is changed on the <Link href="/admin/seasons" className="text-gold hover:underline">Seasons</Link> page. Staff accounts and roles are on the <Link href="/admin/users" className="text-gold hover:underline">Users and Roles</Link> page.</p>
           </CardContent>

@@ -6,15 +6,15 @@ import { z } from "zod";
  *
  * Accepted: https only, at most 500 characters, a real host name (contains a dot), no user:password, default port.
  * Refused: http, data:, javascript:, blob:, file:, localhost, IP addresses (so a link cannot make an administrator's
- * browser probe an internal address), *.local / *.internal, and, when NEXT_PUBLIC_IMAGE_HOSTS is set, any other host.
+ * browser probe an internal address), *.local / *.internal, and, when NEXT_IMAGE_HOSTS is set, any other host.
  *
  * What it can NOT do: check that the URL really is an image, or that it will not change later. The picture stays on
  * somebody else's server, and the owner of that server decides what it shows (see docs/SECURITY.md).
  */
 export const IMAGE_URL_MAX = 500;
 
-/** NEXT_PUBLIC_IMAGE_HOSTS="res.cloudinary.com,i.imgur.com" -> ["res.cloudinary.com","i.imgur.com"]; empty -> null (any https host). */
-export function imageHostAllowlist(raw: string | undefined = process.env.NEXT_PUBLIC_IMAGE_HOSTS): string[] | null {
+/** NEXT_IMAGE_HOSTS="res.cloudinary.com,i.imgur.com" -> ["res.cloudinary.com","i.imgur.com"]; empty -> null (any https host). */
+export function imageHostAllowlist(raw: string | undefined = process.env.NEXT_IMAGE_HOSTS): string[] | null {
   const list = (raw ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
   return list.length ? list : null;
 }
