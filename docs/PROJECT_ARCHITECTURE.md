@@ -134,7 +134,7 @@ Player documents are built by `buildPlayerDocs()` (extracted from `createPlayer`
 ### Layers (nothing duplicated)
 ```
 src/domain/scoring/        PURE cricket rules: engine, stats, result, standings, commentary, feed, context. No Firebase or React.
-src/domain/match-rules.ts  status transitions, readiness, Playing XI validation, fixture clashes
+src/domain/match-rules.ts  status transitions, readiness, Playing XI validation, same-pair league limit (a team may play several matches in a day)
 src/lib/validation/match.ts  Zod schemas (including every scoring event)
 src/lib/repositories/      matches.ts (only Firestore access), public-matches.ts (cached public reads), match-admin.ts
 src/lib/services/          matches.ts (management), scoring.ts (ball events, undo, finalize, reopen, commentary)

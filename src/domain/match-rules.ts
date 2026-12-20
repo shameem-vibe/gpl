@@ -76,24 +76,18 @@ export function battingFirstFrom(toss: { winnerTeamId: string; decision: "bat" |
 
 export interface FixtureLite { id: string; teamAId: string; teamBId: string; startsAt: string; status: MatchStatus; tournamentId: string; stageType: string }
 
-export const TEAM_CLASH_HOURS = 3;
-
 /**
- * Returns a message when the proposed match clashes with an existing one: the same pair meeting more often than the
- * tournament's legs allow (league stage only), or either team already playing within TEAM_CLASH_HOURS.
- * Cancelled matches never block; `ignoreId` lets an edit ignore itself.
+ * Returns a message when the proposed match breaks the league limit: the same pair of teams meeting more often than the
+ * tournament's legs allow (league stage only). Cancelled matches never count; `ignoreId` lets an edit ignore itself.
+ *
+ * A team MAY play more than one match on the same day, even 30 minutes apart (a local league often runs back-to-back games),
+ * so there is deliberately no check on the match time.
  */
 export function fixtureConflict(
   proposed: { teamAId: string; teamBId: string; startsAt: string; tournamentId: string; stageType: string },
   existing: readonly FixtureLite[], legs: number | null, ignoreId?: string,
 ): string | null {
   const live = existing.filter((m) => m.id !== ignoreId && m.status !== "cancelled");
-  const t = new Date(proposed.startsAt).getTime();
-  for (const m of live) {
-    if (m.status === "postponed") continue;
-    const shared = [m.teamAId, m.teamBId].some((id) => id === proposed.teamAId || id === proposed.teamBId);
-    if (shared && Math.abs(new Date(m.startsAt).getTime() - t) < TEAM_CLASH_HOURS * 3600_000) return "One of these teams already plays another match at about the same time.";
-  }
   if (proposed.stageType === "league" && legs !== null) {
     const pair = (a: string, b: string) => [a, b].sort().join("|");
     const same = live.filter((m) => m.tournamentId === proposed.tournamentId && m.stageType === "league" && pair(m.teamAId, m.teamBId) === pair(proposed.teamAId, proposed.teamBId));

@@ -106,11 +106,12 @@ describe("match creation", () => {
     await expect(newMatch(w, { teamAId: w.b, teamBId: w.c, startsAt: "2026-12-07T09:00", matchNumber: 1 })).rejects.toMatchObject({ status: 409 });
     expect(one.id).not.toBe(two.id);
   });
-  it("prevents a duplicate league fixture and a team playing twice at once", async () => {
+  it("prevents a duplicate league fixture, but lets a team play several matches in one day", async () => {
     await newMatch(w);
     await expect(newMatch(w, { startsAt: "2026-12-09T09:00" })).rejects.toMatchObject({ status: 409 }); // same pair, single round robin
-    await expect(newMatch(w, { teamAId: w.a, teamBId: w.c, startsAt: "2026-12-05T10:00" })).rejects.toMatchObject({ status: 409 }); // Alpha within 3h
-    await newMatch(w, { teamAId: w.a, teamBId: w.c, startsAt: "2026-12-05T15:00" });
+    // Alpha already plays at 09:00 on 5 December: a second match 1 hour later, and even at the very same time, is allowed.
+    await newMatch(w, { teamAId: w.a, teamBId: w.c, startsAt: "2026-12-05T10:00" });
+    await newMatch(w, { teamAId: w.c, teamBId: w.b, startsAt: "2026-12-05T10:30" });
   });
   it("rejects non-participating teams, same team twice, draft tournaments and bad scorers", async () => {
     await expect(newMatch(w, { teamBId: w.a })).rejects.toThrow(); // the schema refuses two identical teams
