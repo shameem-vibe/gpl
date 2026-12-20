@@ -1,3 +1,8 @@
+import { SoldPosterButton } from "@/components/admin/auction/sold-poster-button";
+import { buildSoldPoster } from "@/domain/sold-poster";
+import { PLAYING_ROLE_BN } from "@/lib/constants/registration-bn";
+import { getSiteSettings } from "@/lib/repositories/settings";
+import { followLinesOf } from "@/lib/utils/follow-lines";
 import { CategoryBadge } from "@/components/shared/category-badge";
 import { listPlayerCategories } from "@/lib/repositories/player-categories";
 import { notFound } from "next/navigation";
@@ -32,7 +37,7 @@ export default async function AuctionPoolPage({ params, searchParams }: { params
     const auction = await getAuction(id);
     if (!auction) return null;
     const players = await listAuctionPlayers(id);
-    return { auction, players, notes: await getNotes(players.map((p) => p.id)), priceCategories: await listPlayerCategories() };
+    return { auction, players, notes: await getNotes(players.map((p) => p.id)), priceCategories: await listPlayerCategories(), followLines: followLinesOf(await getSiteSettings()) };
   });
   if (res.status === "missing") notFound();
   const data = res.status === "ok" ? res.data : null;
@@ -66,7 +71,7 @@ export default async function AuctionPoolPage({ params, searchParams }: { params
                     <TD>{p.priceCategoryName ? <CategoryBadge name={p.priceCategoryName} color={data!.priceCategories.find((c) => c.id === p.priceCategoryId)?.color} /> : <span className="text-chalk-mute">—</span>}</TD>
                     <TD><Money amount={p.basePrice} /></TD>
                     <TD><LotStatusBadge status={p.status} />{p.reentries ? <span className="block text-xs text-chalk-mute">returned {p.reentries}×</span> : null}</TD>
-                    <TD className="text-chalk-dim">{p.status === "sold" ? <><Money amount={p.soldPrice} className="text-gold" /><span className="block text-xs text-chalk-mute">{a.teams.find((t) => t.teamId === p.soldToTeamId)?.name}</span></> : "—"}</TD>
+                    <TD className="text-chalk-dim">{p.status === "sold" ? <><Money amount={p.soldPrice} className="text-gold" /><span className="block text-xs text-chalk-mute">{a.teams.find((t) => t.teamId === p.soldToTeamId)?.name}</span>{(() => { const poster = buildSoldPoster(p, a.teams, a.name, PLAYING_ROLE_BN[p.role] ?? p.role); return poster ? <SoldPosterButton className="mt-2" data={poster} followLines={data!.followLines} /> : null; })()}</> : "—"}</TD>
                     {setup ? <TD><PoolRowActions auctionId={a.id} setupOpen={isSetupOpen(a.status)} running={isRunning(a.status)} priceCategories={data!.priceCategories} p={{ playerId: p.playerId, name: p.name, category: p.category, priceCategoryId: p.priceCategoryId ?? null, basePrice: p.basePrice, order: p.order, priority: p.priority, status: p.status, notes: data!.notes.get(p.id) ?? "" }} /></TD> : null}
                   </TR>
                 ))}</TBody>

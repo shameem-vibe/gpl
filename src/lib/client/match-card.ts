@@ -284,6 +284,9 @@ export function drawMatchCard(c: Ctx, s: MatchSummary, a: CardAssets): void {
   footer(c, a);
 }
 
+/** Drawing helpers shared with the sold-player poster (src/lib/client/sold-poster.ts). */
+export { card3d, chip, fit, rr, text as drawText, natural, EMOJI_FONT, GOLD, GOLD_LIGHT, INK, CHALK, MUTE };
+
 // ---------------------------------------------------------------- browser glue
 
 /** The font families the page already loaded through next/font, read from its CSS variables (they are hashed per build). */
@@ -296,8 +299,9 @@ export async function pageFonts(): Promise<CardFonts> {
   return fonts;
 }
 
-export function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => resolve(null); img.src = src; });
+/** `cors: true` is for pictures on other websites: the browser only lets us draw (and save) them when that site allows it. */
+export function loadImage(src: string, cors = false): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => { const img = new Image(); if (cors) img.crossOrigin = "anonymous"; img.onload = () => resolve(img); img.onerror = () => resolve(null); img.src = src; });
 }
 
 export async function renderMatchCard(s: MatchSummary, followLines: string[]): Promise<HTMLCanvasElement> {

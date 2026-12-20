@@ -1,4 +1,7 @@
 "use client";
+import { SoldPosterButton } from "@/components/admin/auction/sold-poster-button";
+import { buildSoldPoster } from "@/domain/sold-poster";
+import { PLAYING_ROLE_BN } from "@/lib/constants/registration-bn";
 import { Gavel, Pause, Play, RotateCcw, WifiOff } from "lucide-react";
 import { RemoteImage } from "@/components/shared/remote-image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -22,7 +25,7 @@ type Dlg = null | "start" | "pause" | "complete" | "sell" | "unsold" | "cancel" 
 const newKey = () => crypto.randomUUID().replace(/-/g, "");
 const POLL_MS = 2500;
 
-export function LiveRoom({ initial, canOperate, canBid }: { initial: AdminAuctionState; canOperate: boolean; canBid: boolean }) {
+export function LiveRoom({ initial, canOperate, canBid, followLines = [] }: { initial: AdminAuctionState; canOperate: boolean; canBid: boolean; followLines?: string[] }) {
   const [s, setS] = useState(initial);
   const [online, setOnline] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -218,7 +221,11 @@ export function LiveRoom({ initial, canOperate, canBid }: { initial: AdminAuctio
             <Card><CardHeader><CardTitle>Recent sales</CardTitle></CardHeader><CardContent>
               <ul className="divide-y divide-chalk/10 text-sm">{recentSales.map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-3 py-2"><span className="min-w-0"><span className="block truncate font-medium">{p.name}</span><span className="text-xs text-chalk-mute tabular-nums">{teamName.get(p.soldToTeamId ?? "")?.shortName} · {formatBdt(p.soldPrice ?? 0)}</span></span>
-                  {canOperate ? <Button size="sm" variant="ghost" disabled={busy || Boolean(cur)} title={cur ? "Finish the player on the block first" : "Reverse this sale"} onClick={() => { setReason(""); setUndoing(p); setDlg("undo"); }}>Undo</Button> : null}</li>))}</ul>
+                  <span className="flex shrink-0 items-center gap-2">
+                  {(() => { const poster = buildSoldPoster(p, s.teams, a.name, PLAYING_ROLE_BN[p.role] ?? p.role); return poster ? <SoldPosterButton data={poster} followLines={followLines} label="Poster" /> : null; })()}
+                  {canOperate ? <Button size="sm" variant="ghost" disabled={busy || Boolean(cur)} title={cur ? "Finish the player on the block first" : "Reverse this sale"} onClick={() => { setReason(""); setUndoing(p); setDlg("undo"); }}>Undo</Button> : null}
+                  </span>
+                </li>))}</ul>
             </CardContent></Card>) : null}
 
           <Card><CardHeader><CardTitle>Activity</CardTitle></CardHeader><CardContent>
