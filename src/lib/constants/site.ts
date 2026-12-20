@@ -8,8 +8,7 @@ export const SITE = {
   description:
     "The home of village cricket in Gobindapur, Bangladesh: live scores, fixtures, teams, players and the player auction.",
   url: resolveSiteUrl(process.env),
-  // TODO(owner): replace with real contact details and social URLs
-  contact: { email: "contact@example.com", phone: "+880 1XXX-XXXXXX", location: "Gobindapur, Bangladesh" },
+  contact: { email: "club.gobindapur@gmail.com", phone: "01788381680", location: "Gobindapur, Kaliganj, Satkhira" },
   social: { facebook: "#", youtube: "#" },
 } as const;
 

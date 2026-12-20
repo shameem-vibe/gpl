@@ -138,7 +138,7 @@ const playerFields = {
   dateOfBirth: dobSchema,
   phoneNumber: phoneSchema,
   email: emailOptional,
-  address: text(2, 200, "Address"),
+  address: longText(200, "Address").default(""),
   village: text(2, 80, "Village"),
   battingStyle: z.enum(BATTING_STYLES),
   bowlingStyle: z.enum(BOWLING_STYLES),

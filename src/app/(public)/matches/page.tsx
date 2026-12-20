@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarX, SlidersHorizontal } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { FilterSheet } from "@/components/public/match/filter-sheet";
 import { MatchCard } from "@/components/public/match/match-card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -43,6 +44,7 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
   const venueOptions = [...venues].sort((a, b) => a.localeCompare(b));
   const filter = parseFixtureFilter(q, { teamIds: new Set(teamNames.keys()), venues, tournamentIds: new Set(tournaments.map((t) => t.id)) });
   const filtered = hasFilter(filter);
+  const activeFilters = [filter.tournamentId, filter.teamId, filter.venue, filter.from, filter.to].filter(Boolean).length;
 
   const all = everything.filter((x) => matchesFilter(x.match, filter));
   const live = all.filter((x) => x.match.status === "live" || x.match.status === "innings_break");
@@ -51,28 +53,39 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
   const shown = tab === "upcoming" ? upcoming : tab === "results" ? results : all;
   const counts: Record<string, number> = { upcoming: upcoming.length, results: results.length, all: all.length };
 
+  // The same form is used in the phone popup (stacked) and on the page (inline). Ids differ so they never clash.
+  const filterForm = (p: string, stacked: boolean) => (
+    <form method="get" action="/matches" data-track-form="fixtures_filter" aria-label="Filter fixtures">
+      <input type="hidden" name="tab" value={tab} />
+      {stacked ? null : <div className="mb-3 flex items-center gap-2 text-chalk-dim"><SlidersHorizontal className="h-4 w-4 text-gold" aria-hidden /><h2 className="font-sans text-sm font-semibold tracking-normal">Filter fixtures</h2></div>}
+      <div className={stacked ? "grid gap-4" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-6"}>
+        <div><Label htmlFor={`${p}-from`}>From date</Label><Input id={`${p}-from`} type="date" name="from" defaultValue={filter.from ?? ""} /></div>
+        <div><Label htmlFor={`${p}-to`}>To date</Label><Input id={`${p}-to`} type="date" name="to" defaultValue={filter.to ?? ""} /></div>
+        <div><Label htmlFor={`${p}-team`}>Team</Label>
+          <Select id={`${p}-team`} name="team" defaultValue={filter.teamId ?? ""}><option value="">All teams</option>{teamOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select></div>
+        <div><Label htmlFor={`${p}-venue`}>Venue</Label>
+          <Select id={`${p}-venue`} name="venue" defaultValue={filter.venue ?? ""}><option value="">All venues</option>{venueOptions.map((v) => <option key={v} value={v}>{v}</option>)}</Select></div>
+        <div><Label htmlFor={`${p}-tournament`}>Tournament</Label>
+          <Select id={`${p}-tournament`} name="tournament" defaultValue={filter.tournamentId ?? ""}><option value="">All tournaments</option>{tournaments.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></div>
+        <div className={stacked ? "flex gap-2 pt-1" : "flex items-end gap-2"}>
+          <Button type="submit" className="flex-1">Apply</Button>
+          {filtered ? <Button asChild variant="outline"><Link href={`/matches?tab=${tab}`}>Clear</Link></Button> : null}
+        </div>
+      </div>
+    </form>
+  );
+
   return (
     <>
       <PageHeader title="Fixtures" description="Live matches, what is next and how it ended. Filter by date, team, venue or tournament." />
       <div className="container py-10">
-        <form method="get" action="/matches" data-track-form="fixtures_filter" aria-label="Filter fixtures" className="mb-8 rounded-lg border border-chalk/10 bg-pitch-800/40 p-4 md:p-5">
-          <input type="hidden" name="tab" value={tab} />
-          <div className="mb-3 flex items-center gap-2 text-chalk-dim"><SlidersHorizontal className="h-4 w-4 text-gold" aria-hidden /><h2 className="font-sans text-sm font-semibold tracking-normal">Filter fixtures</h2></div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <div><Label htmlFor="f-from">From date</Label><Input id="f-from" type="date" name="from" defaultValue={filter.from ?? ""} /></div>
-            <div><Label htmlFor="f-to">To date</Label><Input id="f-to" type="date" name="to" defaultValue={filter.to ?? ""} /></div>
-            <div><Label htmlFor="f-team">Team</Label>
-              <Select id="f-team" name="team" defaultValue={filter.teamId ?? ""}><option value="">All teams</option>{teamOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select></div>
-            <div><Label htmlFor="f-venue">Venue</Label>
-              <Select id="f-venue" name="venue" defaultValue={filter.venue ?? ""}><option value="">All venues</option>{venueOptions.map((v) => <option key={v} value={v}>{v}</option>)}</Select></div>
-            <div><Label htmlFor="f-tournament">Tournament</Label>
-              <Select id="f-tournament" name="tournament" defaultValue={filter.tournamentId ?? ""}><option value="">All tournaments</option>{tournaments.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></div>
-            <div className="flex items-end gap-2">
-              <Button type="submit" className="flex-1">Apply</Button>
-              {filtered ? <Button asChild variant="outline"><Link href={`/matches?tab=${tab}`}>Clear</Link></Button> : null}
-            </div>
-          </div>
-        </form>
+        {/* Phones: one "Filters" button that opens the form in a popup. Larger screens: the form sits on the page. */}
+        <div className="mb-6 flex items-center gap-2 md:hidden">
+          <FilterSheet activeCount={activeFilters}>{filterForm("m", true)}</FilterSheet>
+          {filtered ? <Button asChild variant="ghost"><Link href={`/matches?tab=${tab}`}>Clear</Link></Button> : null}
+          {filtered ? <p className="text-sm text-chalk-mute" role="status">{shown.length} {shown.length === 1 ? "match" : "matches"}</p> : null}
+        </div>
+        <div className="mb-8 hidden rounded-lg border border-chalk/10 bg-pitch-800/40 p-4 md:block md:p-5">{filterForm("d", false)}</div>
 
         {live.length ? (
           <section aria-label="Live now" className="mb-10"><h2 className="mb-4 text-3xl">Live now</h2><div className="grid gap-3 md:grid-cols-2">{live.map((x) => <MatchCard key={x.match.id} item={x} />)}</div></section>

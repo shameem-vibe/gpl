@@ -18,7 +18,7 @@ describe("registration form schema", () => {
     expect(registrationFormSchema.parse({ ...valid, bowlingStyle: undefined }).bowlingStyle).toBe("none");
   });
   it("rejects every missing required field", () => {
-    for (const k of ["seasonId", "fullName", "dateOfBirth", "phoneNumber", "village", "address", "playingRole", "battingStyle", "consent"]) {
+    for (const k of ["seasonId", "fullName", "dateOfBirth", "phoneNumber", "village", "playingRole", "battingStyle", "consent"]) {
       const rest: Record<string, unknown> = { ...valid };
       delete rest[k];
       expect(registrationFormSchema.safeParse(rest).success, k).toBe(false);
@@ -110,5 +110,15 @@ describe("Bengali input", () => {
     expect(r.success).toBe(true);
   });
   it("still rejects a bad number", () => expect(registrationFormSchema.safeParse({ ...valid, phoneNumber: "০১২৩" }).success).toBe(false));
+});
+
+describe("address and photo are optional", () => {
+  it("accepts an application without an address or a photo link and defaults them", () => {
+    const { address: _a, ...noAddress } = valid as Record<string, unknown>; void _a;
+    const r = registrationFormSchema.safeParse(noAddress);
+    expect(r.success).toBe(true);
+    if (r.success) { expect(r.data.address).toBe(""); expect(r.data.photoUrl).toBeNull(); }
+  });
+  it("still rejects an over-long address", () => expect(registrationFormSchema.safeParse({ ...valid, address: "x".repeat(300) }).success).toBe(false));
 });
 

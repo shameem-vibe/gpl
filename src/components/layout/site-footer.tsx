@@ -36,7 +36,7 @@ export async function SiteFooter() {
           <h2 className="text-xl">Contact</h2>
           <ul className="mt-3 space-y-2 text-chalk-dim">
             {cfg.contactLocation ? <li className="flex items-center gap-2"><MapPin className="h-4 w-4 text-gold" aria-hidden />{cfg.contactLocation}</li> : null}
-            {cfg.contactPhone ? <li className="flex items-center gap-2"><Phone className="h-4 w-4 text-gold" aria-hidden />{cfg.contactPhone}</li> : null}
+            {cfg.contactPhone ? <li className="flex items-center gap-2"><Phone className="h-4 w-4 text-gold" aria-hidden /><a href={`tel:${cfg.contactPhone.replace(/[^\d+]/g, "")}`} className="hover:text-gold">{cfg.contactPhone}</a></li> : null}
             {cfg.contactEmail ? <li className="flex items-center gap-2"><Mail className="h-4 w-4 text-gold" aria-hidden /><a href={`mailto:${cfg.contactEmail}`} className="hover:text-gold">{cfg.contactEmail}</a></li> : null}
           </ul>
         </div>

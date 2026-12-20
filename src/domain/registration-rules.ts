@@ -136,4 +136,4 @@ export function classifyMatch(app: Identity, existing: Identity): { strength: Pl
   return null;
 }
 
-export const REGISTRATION_CONSENT_VERSION = "2026-11-v1";
+export const REGISTRATION_CONSENT_VERSION = "2026-12-v2";

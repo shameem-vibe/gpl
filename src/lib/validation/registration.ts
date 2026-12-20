@@ -21,7 +21,8 @@ export const registrationFormSchema = z.object({
   // The browser submits the parsed form, where "no email" is already null, so null must round-trip.
   email: z.preprocess((v) => (v === null ? "" : v), emailOptional),
   village: text(2, 80, "Village"),
-  address: text(5, 200, "Address"),
+  /** No longer asked on the public form (the village is enough); kept optional so older clients and saved data still validate. */
+  address: longText(200, "Address").default(""),
   playingRole: z.enum(PLAYING_ROLES, { errorMap: () => ({ message: "Choose your playing role." }) }),
   battingStyle: z.enum(BATTING_STYLES, { errorMap: () => ({ message: "Choose your batting style." }) }),
   bowlingStyle: z.enum(BOWLING_STYLES).default("none"),

@@ -20,7 +20,7 @@ export interface SiteSettings {
 export const DEFAULT_SETTINGS: SiteSettings = {
   leagueName: "Gobindapur Premier League",
   tagline: "Our Ground. Our Glory.",
-  contactEmail: "", contactPhone: "", contactLocation: "Gobindapur, Bangladesh",
+  contactEmail: "club.gobindapur@gmail.com", contactPhone: "01788381680", contactLocation: "Gobindapur, Kaliganj, Satkhira",
   facebookUrl: "", youtubeUrl: "", instagramUrl: "", whatsappUrl: "",
   followMessage: "ফলো করুন Gobindapur Premier League",
   announcementEnabled: false, announcementText: "", announcementLink: "",

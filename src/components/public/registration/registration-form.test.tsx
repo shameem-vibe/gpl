@@ -11,16 +11,25 @@ const season = (id: string, name: string, isCurrent = false) => ({ id, name, yea
 const render = (seasons = [season("s1", "GPL Season 1", true)]) => renderToStaticMarkup(createElement(RegistrationForm, { seasons, defaultSeasonId: seasons[0]!.id }));
 
 describe("public registration form", () => {
-  it("asks for the photograph as an OPTIONAL link: no file input anywhere", () => {
+  it("no longer asks for a photograph or a full address, and has no file input anywhere", () => {
     const html = render();
     expect(html).not.toContain('type="file"');
-    expect(html).toContain('id="photoUrl"');
-    expect(html).toContain('type="url"');
-    expect(html).toMatch(/Photograph link[\s\S]*?\(optional\)/);
+    expect(html).not.toContain('id="photoUrl"');
+    expect(html).not.toContain('id="address"');
+    expect(html).not.toContain("Photograph link");
+    expect(html).not.toContain("Full address");
+    expect(html).not.toContain("ছবির লিংক");
+    expect(html).not.toContain("পূর্ণ ঠিকানা");
+  });
+  it("keeps the village field and says only the phone and date of birth stay private", () => {
+    const html = render();
+    expect(html).toContain('id="village"');
+    expect(html).toContain("Your phone and date of birth stay private.");
+    expect(html).not.toMatch(/phone, address/);
   });
   it("contains every field the brief asks for", () => {
     const html = render();
-    for (const id of ["fullName", "dateOfBirth", "phoneNumber", "email", "village", "address", "playingRole", "battingStyle", "bowlingStyle", "previousExperience", "previousTeam", "preferredJerseyNumber", "additionalInformation"]) expect(html, id).toContain(`id="${id}"`);
+    for (const id of ["fullName", "dateOfBirth", "phoneNumber", "email", "village", "playingRole", "battingStyle", "bowlingStyle", "previousExperience", "previousTeam", "preferredJerseyNumber", "additionalInformation"]) expect(html, id).toContain(`id="${id}"`);
     for (const label of ["Batsman", "Bowler", "All-rounder", "Wicketkeeper", "Right-hand bat", "Left-hand bat", "Right-arm fast", "Right-arm medium", "Right-arm spin", "Left-arm fast", "Left-arm medium", "Left-arm spin", "Not applicable"]) expect(html, label).toContain(label);
   });
   it("has the consent checkbox and a hidden honeypot, and marks required fields", () => {
@@ -39,7 +48,7 @@ describe("public registration form", () => {
   });
   it("shows every field with a Bengali name next to the English one, in Hind Siliguri", () => {
     const html = render();
-    for (const bn of ["পূর্ণ নাম", "জন্ম তারিখ", "মোবাইল নম্বর", "গ্রাম", "পূর্ণ ঠিকানা", "খেলার ভূমিকা", "ব্যাটিং স্টাইল", "বোলিং স্টাইল", "আবেদন জমা দিন", "কীভাবে আবেদন করবেন"]) expect(html, bn).toContain(bn);
+    for (const bn of ["পূর্ণ নাম", "জন্ম তারিখ", "মোবাইল নম্বর", "গ্রাম", "খেলার ভূমিকা", "ব্যাটিং স্টাইল", "বোলিং স্টাইল", "আবেদন জমা দিন", "কীভাবে আবেদন করবেন"]) expect(html, bn).toContain(bn);
     expect(html).toContain('lang="bn"');
     expect(html).toContain("font-bn");
     expect(html).toContain("ডানহাতি ব্যাটসম্যান (Right-hand bat)");

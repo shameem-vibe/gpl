@@ -4,15 +4,16 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Section } from "@/components/shared/section";
 import { SponsorStrip } from "@/components/public/media-news-sponsors";
 import { getCurrentPublicSeason } from "@/lib/repositories/public-league";
-import { getPublicSponsors } from "@/lib/repositories/public-content";
+import { getPublicSettings, getPublicSponsors } from "@/lib/repositories/public-content";
 import { SITE } from "@/lib/constants/site";
+import { DEFAULT_SETTINGS } from "@/types/settings";
 
 export const revalidate = 60;
 export const metadata: Metadata = { title: "About GPL", description: SITE.description };
 
 /** Only states what the system itself knows. No invented history: the organisers can extend this page later. */
 export default async function AboutPage() {
-  const [season, sponsors] = await Promise.all([getCurrentPublicSeason(), getPublicSponsors()]);
+  const [season, sponsors, cfg] = await Promise.all([getCurrentPublicSeason(), getPublicSponsors(), getPublicSettings().catch(() => DEFAULT_SETTINGS)]);
   return (
     <>
       <PageHeader title="About GPL" description={SITE.secondary} />
@@ -25,7 +26,11 @@ export default async function AboutPage() {
       </Section>
       {sponsors.length ? <Section title="Sponsors and partners" className="pt-0"><SponsorStrip sponsors={sponsors} /></Section> : null}
       <Section title="Contact" className="pt-0">
-        <p className="text-chalk-dim">{SITE.contact.location}. Contact details are shown in the page footer.</p>
+        <ul className="space-y-1 text-chalk-dim">
+          <li>{cfg.contactLocation || SITE.contact.location}</li>
+          {cfg.contactPhone ? <li>Phone: <a className="text-gold hover:underline" href={`tel:${cfg.contactPhone.replace(/[^\d+]/g, "")}`}>{cfg.contactPhone}</a></li> : null}
+          {cfg.contactEmail ? <li>Email: <a className="text-gold hover:underline" href={`mailto:${cfg.contactEmail}`}>{cfg.contactEmail}</a></li> : null}
+        </ul>
       </Section>
     </>
   );

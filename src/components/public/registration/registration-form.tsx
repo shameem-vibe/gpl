@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { ImageUrlPreview } from "@/components/shared/image-url-field";
 import { Bn, bi, describedBy, FormField, hintOf, Section } from "@/components/public/registration/form-kit";
 import { CONSENT_TEXT } from "@/lib/constants/registration";
 import { BATTING_STYLE_BN, BOWLING_STYLE_BN, CONSENT_TEXT_BN, FIELD_ERROR_BN, HOW_TO_APPLY_BN, PLAYING_ROLE_BN, optionLabel } from "@/lib/constants/registration-bn";
@@ -26,17 +25,16 @@ const BOWLING_OPTIONS = ["right_arm_fast", "right_arm_medium", "right_arm_spin",
 export function RegistrationForm({ seasons, defaultSeasonId }: { seasons: OpenSeason[]; defaultSeasonId: string }) {
   const router = useRouter();
   const {
-    register, handleSubmit, setValue, watch, formState: { errors, isSubmitting },
+    register, handleSubmit, setValue, formState: { errors, isSubmitting },
   } = useForm<RegistrationFormInput, unknown, RegistrationFormData>({
     resolver: zodResolver(registrationFormSchema),
     mode: "onTouched",
     defaultValues: {
-      seasonId: defaultSeasonId, fullName: "", dateOfBirth: "", phoneNumber: "", email: "", village: "Gobindapur", address: "",
+      seasonId: defaultSeasonId, fullName: "", dateOfBirth: "", phoneNumber: "", email: "", village: "Gobindapur",
       playingRole: undefined, battingStyle: undefined, bowlingStyle: "none", previousExperience: "", previousTeam: "",
-      preferredJerseyNumber: "", additionalInformation: "", photoUrl: "", website: "",
+      preferredJerseyNumber: "", additionalInformation: "", website: "",
     },
   });
-  const photoUrl = String(watch("photoUrl") ?? "");
   const [serverError, setServerError] = useState<string | null>(null);
   useEffect(() => { setValue("seasonId", defaultSeasonId); }, [defaultSeasonId, setValue]);
 
@@ -73,7 +71,7 @@ export function RegistrationForm({ seasons, defaultSeasonId }: { seasons: OpenSe
       <aside aria-label="কীভাবে আবেদন করবেন · How to apply" className="rounded-lg border border-gold/30 bg-pitch-800/60 p-5">
         <h2 className="font-display text-2xl text-gold"><Bn>কীভাবে আবেদন করবেন</Bn> · How to apply</h2>
         <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-chalk-dim">{HOW_TO_APPLY_BN.map((t) => <li key={t}><Bn>{t}</Bn></li>)}</ol>
-        <p className="mt-3 text-sm text-chalk-mute">Every field has a Bengali name and an English name. Fields marked * are required. Names and addresses can be written in Bengali or English.</p>
+        <p className="mt-3 text-sm text-chalk-mute">Every field has a Bengali name and an English name. Fields marked * are required. Names can be written in Bengali or English.</p>
       </aside>
 
       {seasons.length > 1 ? (
@@ -84,13 +82,9 @@ export function RegistrationForm({ seasons, defaultSeasonId }: { seasons: OpenSe
         </Section>
       ) : <input type="hidden" {...register("seasonId")} />}
 
-      <Section title={bi("ব্যক্তিগত তথ্য", "Personal information")} description={hintOf("আপনার ফোন নম্বর, ঠিকানা ও জন্ম তারিখ গোপন থাকবে।", "Your phone, address and date of birth stay private.")}>
+      <Section title={bi("ব্যক্তিগত তথ্য", "Personal information")} description={hintOf("আপনার ফোন নম্বর ও জন্ম তারিখ গোপন থাকবে।", "Your phone and date of birth stay private.")}>
         <FormField id="fullName" label={bi("পূর্ণ নাম", "Full name")} required hint={hintOf("আপনার আসল নাম লিখুন, যেমন: মোঃ রহিম উদ্দিন।")} error={err("fullName")} errorBn={errBn("fullName")} className="sm:col-span-2">
           <Input id="fullName" autoComplete="name" {...register("fullName")} {...f("fullName")} />
-        </FormField>
-        <FormField id="photoUrl" label={bi("ছবির লিংক", "Photograph link")} hint={hintOf("আপনার পরিষ্কার ছবির সরাসরি https লিংক দিন (যেমন Imgur বা Cloudinary)। অনুমোদন পেলে তবেই ছবিটি সবাইকে দেখানো হবে।", "A direct https link to a clear photo of you (the link must open the picture itself, for example an Imgur or Cloudinary link). Shown publicly only if you are approved.")} error={err("photoUrl")} errorBn={errBn("photoUrl")} className="sm:col-span-2">
-          <Input id="photoUrl" type="url" inputMode="url" autoComplete="off" placeholder="https://…" {...register("photoUrl")} {...f("photoUrl")} />
-          <ImageUrlPreview url={photoUrl} label="your photograph" />
         </FormField>
         <FormField id="dateOfBirth" label={bi("জন্ম তারিখ", "Date of birth")} required error={err("dateOfBirth")} errorBn={errBn("dateOfBirth")}>
           <Input id="dateOfBirth" type="date" autoComplete="bday" {...register("dateOfBirth")} {...f("dateOfBirth")} />
@@ -103,9 +97,6 @@ export function RegistrationForm({ seasons, defaultSeasonId }: { seasons: OpenSe
         </FormField>
         <FormField id="village" label={bi("গ্রাম", "Village")} required error={err("village")} errorBn={errBn("village")}>
           <Input id="village" autoComplete="address-level2" {...register("village")} {...f("village")} />
-        </FormField>
-        <FormField id="address" label={bi("পূর্ণ ঠিকানা", "Full address")} required hint={hintOf("গ্রাম, ইউনিয়ন, উপজেলা ও জেলাসহ লিখুন।")} error={err("address")} errorBn={errBn("address")} className="sm:col-span-2">
-          <Textarea id="address" autoComplete="street-address" className="min-h-20" {...register("address")} {...f("address")} />
         </FormField>
       </Section>
 
