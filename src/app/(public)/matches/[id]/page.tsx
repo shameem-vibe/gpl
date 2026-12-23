@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MatchCenter } from "@/components/public/match/match-center";
+import { MatchHero } from "@/components/public/match/match-hero";
 import { MATCH_STATUS_LABELS } from "@/domain/match-rules";
 import { liveFields } from "@/domain/scoring/public-view";
 import { getPublicStreamForMatch } from "@/lib/repositories/public-content";
 import { getPublicMatch, readLiveSnapshot } from "@/lib/repositories/public-matches";
 import { formatDate, formatTime } from "@/lib/utils/format";
-import { safeTeamColor, teamTheme } from "@/lib/utils/team-theme";
+import { safeTeamColor } from "@/lib/utils/team-theme";
 import { idSchema } from "@/lib/validation/league";
 
 export const revalidate = 30;
@@ -34,9 +35,7 @@ export default async function MatchPage({ params }: Props) {
       <div className="stripes border-b border-chalk/10 bg-pitch-800/40">
         <div className="container py-8 md:py-12">
           <p className="text-sm text-chalk-mute"><Link href="/matches" className="text-gold hover:underline">Fixtures</Link> · {m.title}{m.stage ? ` · ${m.stage}` : ""} · {MATCH_STATUS_LABELS[m.status]}</p>
-          <h1 className="mt-2 flex flex-wrap items-center gap-x-4 text-5xl md:text-7xl">
-            <span className="rounded-md px-4 py-1" style={teamTheme(teamA?.primaryColor).surface}>{m.teamNames[m.teamAId]}</span><span className="text-chalk-mute">v</span><span className="rounded-md px-4 py-1" style={teamTheme(teamB?.primaryColor).surface}>{m.teamNames[m.teamBId]}</span>
-          </h1>
+          <MatchHero a={{ id: m.teamAId, name: m.teamNames[m.teamAId] ?? "Team A", team: teamA }} b={{ id: m.teamBId, name: m.teamNames[m.teamBId] ?? "Team B", team: teamB }} />
           <p className="mt-3 text-chalk-dim">{formatDate(m.startsAt)}, {formatTime(m.startsAt)} · {m.venue}{m.ground ? ` (${m.ground})` : ""} · {m.formatLabel}</p>
           {m.toss ? <p className="mt-1 text-chalk-dim">{m.teamNames[m.toss.winnerTeamId]} won the toss and chose to {m.toss.decision === "bat" ? "bat" : "bowl"}{m.toss.note ? `. ${m.toss.note}` : ""}</p> : null}
           {m.officials.umpire1 || m.officials.umpire2 ? <p className="mt-1 text-sm text-chalk-mute">Umpires: {[m.officials.umpire1, m.officials.umpire2].filter(Boolean).join(" and ")}{m.officials.referee ? ` · Referee: ${m.officials.referee}` : ""}</p> : null}

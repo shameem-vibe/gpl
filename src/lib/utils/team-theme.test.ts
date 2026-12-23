@@ -19,3 +19,14 @@ describe("team theme colours", () => {
     expect(t.surface.color).toBe(t.fg);
   });
 });
+
+describe("shade and gradient", () => {
+  it("lightens, darkens and builds a gradient from a valid colour only", async () => {
+    const { shade, teamGradient } = await import("./team-theme");
+    expect(shade("#000000", 1)).toBe("#FFFFFF");
+    expect(shade("#FFFFFF", -1)).toBe("#000000");
+    expect(shade("#808080", 0)).toBe("#808080");
+    expect(teamGradient("#DC2626")).toMatch(/^linear-gradient\(160deg, #[0-9A-F]{6} 0%, #DC2626 52%, #[0-9A-F]{6} 100%\)$/);
+    expect(teamGradient("red;background:url(x)")).not.toContain("url");
+  });
+});

@@ -36,11 +36,22 @@ export function readableTextOn(hex: string): string {
   return withLight >= withDark ? LIGHT_TEXT : DARK_TEXT;
 }
 
+function mixHex(a: string, b: string, t: number): string {
+  const x = safeTeamColor(a).slice(1), y = safeTeamColor(b).slice(1);
+  return `#${[0, 2, 4].map((i) => Math.round(parseInt(x.slice(i, i + 2), 16) + (parseInt(y.slice(i, i + 2), 16) - parseInt(x.slice(i, i + 2), 16)) * t).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+}
+/** Lighter (t > 0) or darker (t < 0) version of a team colour; t is between -1 and 1. */
+export const shade = (color: string | null | undefined, t: number): string => (t >= 0 ? mixHex(safeTeamColor(color), "#FFFFFF", Math.min(t, 1)) : mixHex(safeTeamColor(color), "#000000", Math.min(-t, 1)));
+/** A lit-from-above gradient in the team colour, for cards. Text on it should use readableTextOn(color). */
+export const teamGradient = (color: string | null | undefined): string => `linear-gradient(160deg, ${shade(color, 0.2)} 0%, ${safeTeamColor(color)} 52%, ${shade(color, -0.34)} 100%)`;
+
 export interface TeamTheme {
   /** The team colour itself (validated). */
   bg: string;
   /** Readable text colour on `bg`. */
   fg: string;
+  /** CSS gradient version of the team colour (lighter at the top, darker at the bottom). */
+  gradient: string;
   /** Style for a block filled with the team colour. */
   surface: CSSProperties;
   /** Style for a subtle tint of the team colour on a dark page (left accent + faint wash). */
@@ -51,7 +62,7 @@ export function teamTheme(color: string | null | undefined): TeamTheme {
   const bg = safeTeamColor(color);
   const fg = readableTextOn(bg);
   return {
-    bg, fg,
+    bg, fg, gradient: teamGradient(bg),
     surface: { backgroundColor: bg, color: fg, borderColor: bg },
     tint: { backgroundColor: `${bg}26`, borderLeft: `4px solid ${bg}` },
   };
