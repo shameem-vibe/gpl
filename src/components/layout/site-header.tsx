@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { PUBLIC_NAV } from "@/lib/constants/site";
+import { PUBLIC_HEADER_NAV } from "@/lib/constants/site";
 import { cn } from "@/lib/utils/cn";
 
 export function SiteHeader() {
@@ -18,7 +18,7 @@ export function SiteHeader() {
       <div className="container flex h-16 items-center justify-between gap-4">
         <Logo />
         <nav aria-label="Main" className="hidden items-center gap-0.5 xl:flex">
-          {PUBLIC_NAV.map((item) => (
+          {PUBLIC_HEADER_NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -50,7 +50,7 @@ export function SiteHeader() {
       {open ? (
         <nav id="mobile-nav" aria-label="Mobile" className="border-t border-chalk/10 bg-pitch-900 xl:hidden">
           <ul className="container grid gap-1 py-3">
-            {PUBLIC_NAV.map((item) => (
+            {PUBLIC_HEADER_NAV.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}

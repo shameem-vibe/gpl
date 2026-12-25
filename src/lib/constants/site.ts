@@ -19,11 +19,14 @@ export const PUBLIC_NAV = [
   { href: "/teams", label: "Teams" },
   { href: "/players", label: "Players" },
   { href: "/stats", label: "Stats" },
-  { href: "/auction", label: "Auction" },
+  { href: "/points", label: "Points table" },
+  // { href: "/auction", label: "Auction" },
   { href: "/videos", label: "Videos" },
   { href: "/news", label: "News" },
   { href: "/about", label: "About GPL" },
 ] as const;
+
+export const PUBLIC_HEADER_NAV = PUBLIC_NAV.filter(({ href }) => href !== "/videos" && href !== "/news");
 
 /** Extra league pages linked from the footer and sitemap. Kept out of the header, which has no room for more items. */
 export const LEAGUE_LINKS = [
